@@ -537,3 +537,44 @@ html[data-motion='off'] *::after {
     animation: none !important;
   }
 }
+
+/* ══════════════════════════════════════════════════════════════
+ * 配置页——主题化徽章与操作按钮
+ * ══════════════════════════════════════════════════════════════ */
+.panel-badge-manual {
+  background-color: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+  border-radius: var(--panel-card-radius);
+}
+.panel-ws-btn {
+  border: 1px solid transparent;
+  transition: filter var(--panel-motion-fast) var(--panel-ease);
+}
+.panel-ws-btn:hover { filter: brightness(1.15); }
+.panel-ws-enable { background-color: #22c55e; color: #fff; }
+.panel-ws-disable { background-color: #ef4444; color: #fff; }
+.panel-ws-remove { background-color: #ef4444; color: #0a0a0a; }
+html[data-theme='game'] .panel-ws-enable,
+html[data-theme='game'] .panel-ws-disable,
+html[data-theme='game'] .panel-ws-remove {
+  border-radius: 9999px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+html[data-theme='compact'] .panel-ws-btn,
+html[data-theme='compact'] .panel-badge-manual { border-radius: 2px; }
+html[data-theme='compact'] .panel-ws-enable,
+html[data-theme='compact'] .panel-ws-disable,
+html[data-theme='compact'] .panel-ws-remove {
+  background-color: transparent;
+  border-color: currentColor;
+}
+html[data-theme='compact'] .panel-ws-enable { color: #22c55e; }
+html[data-theme='compact'] .panel-ws-disable,
+html[data-theme='compact'] .panel-ws-remove { color: #ef4444; }
+
+/* 移动端：配置页表格在窄屏横向滚动，筛选区堆叠 */
+@media (max-width: 640px) {
+  .panel-config-main { padding: 0.75rem; }
+  .panel-config-grid { grid-template-columns: 1fr !important; }
+  .panel-config-actions { width: 100%; justify-content: stretch; }
+}

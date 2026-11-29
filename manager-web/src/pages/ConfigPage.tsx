@@ -272,7 +272,7 @@ function ConfigContent({ serverId }: { serverId: string }) {
   > | null>(null);
   const [workshopRows, setWorkshopRows] = useState<WorkshopRow[]>([]);
   const [workshopSearch, setWorkshopSearch] = useState("");
-  const [workshopStatusFilter] = useState("全部状态");
+  const [workshopStatusFilter, setWorkshopStatusFilter] = useState("全部状态");
   const [workshopPage, setWorkshopPage] = useState(1);
 
   const [configLoading, setConfigLoading] = useState(false);
@@ -644,6 +644,31 @@ function ConfigContent({ serverId }: { serverId: string }) {
     setDeleteConfirm(fileId);
   };
 
+  /** 批量更新——对选中的 Mod 逐个触发重新下载（SteamCMD 拉取最新版本） */
+  const [updating, setUpdating] = useState(false);
+  const handleUpdateWorkshop = async (onlySelected: boolean) => {
+    if (!server) return;
+    const targets = workshopRows.filter((r) => !onlySelected || r.selected);
+    if (targets.length === 0) {
+      toast.info(onlySelected ? "请先勾选要更新的 Mod" : "暂无可更新的 Mod");
+      return;
+    }
+    setUpdating(true);
+    try {
+      // 后端原生支持 fileIds 批量下载，一次提交避免多任务串行排队
+      await apiClient.post(`/servers/${server.id}/mods/download`, {
+        fileIds: targets.map((r) => r.fileId),
+      });
+      toast.success(`已提交 ${targets.length} 个 Mod 的更新任务`);
+      // SteamCMD 异步下载，稍后刷新以反映最新应用状态
+      setTimeout(() => void fetchConfig(), 1500);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "更新失败");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   const filteredWorkshop = workshopRows.filter((r) => {
     const m =
       r.name.toLowerCase().includes(workshopSearch.toLowerCase()) ||
@@ -725,7 +750,7 @@ function ConfigContent({ serverId }: { serverId: string }) {
       {/* Content: 左侧主表 + 右侧 Tips Panel（小屏隐藏 Tips） */}
       <div className="flex-1 overflow-hidden flex flex-col lg:flex-row gap-4 p-4 md:p-6 pt-4">
         {/* Main——加载/错误只在内容区显示，Header/TabBar/Tips 常驻 */}
-        <div className="flex-1 overflow-auto rounded-lg border border-slate-700 bg-slate-950 min-w-0">
+        <div className="panel-config-main flex-1 overflow-auto rounded-lg border border-slate-700 bg-slate-950 min-w-0">
           {contentLoading ? (
             <Centered>
               <Loader2 className="h-8 w-8 animate-spin text-emerald-500" />
@@ -773,6 +798,9 @@ function ConfigContent({ serverId }: { serverId: string }) {
                   onToggleSelect={toggleWsSelect}
                   onToggleStatus={toggleWsStatus}
                   onRemove={removeWs}
+                  onUpdate={handleUpdateWorkshop}
+                  onStatusFilter={setWorkshopStatusFilter}
+                  updating={updating}
                 />
               )}
             </>
@@ -780,8 +808,7 @@ function ConfigContent({ serverId }: { serverId: string }) {
         </div>
         {/* Tips Panel — 小屏隐藏 */}
         <div
-          className="hidden lg:block shrink-0 self-start"
-          style={{ width: 292 }}
+          className="hidden lg:block shrink-0 self-start w-full lg:w-[292px]"
         >
           <InfoCard title="💡 配置提示">
             <div className="space-y-3">
@@ -940,7 +967,7 @@ function CommandsTab({
           ))}
         </ConfigSection>
         <ConfigSection title="日志">
-          <p className="text-xs mb-2" style={{ color: "#64748B" }}>
+          <p className="text-xs mb-2 text-slate-500">
             默认值（与 Unturned
             服务端保持一致）：记录聊天/进离/死亡，不记录反作弊
           </p>
@@ -1013,8 +1040,7 @@ function CommandsTab({
                   />
                   {k === "GSLT" && (
                     <p
-                      className="text-xs mt-1 leading-relaxed"
-                      style={{ color: "#64748B" }}
+                      className="text-xs mt-1 leading-relaxed text-slate-500"
                     >
                       也可在「Config.txt → 浏览器」页签的「Steam
                       浏览器登录令牌」处填写，两者等效；此处优先级更高。
@@ -1074,17 +1100,14 @@ function ConfigTxtTab({
 }) {
   return (
     <div className="p-4 md:p-6 space-y-6">
-      <div
-        className="rounded-md border px-3 py-2"
-        style={{ borderColor: "#334059", backgroundColor: "#1E293B" }}
-      >
-        <p className="text-xs" style={{ color: "#94A3B8" }}>
+      <div className="panel-card !p-3">
+        <p className="text-xs text-slate-400">
           当前生效难度：
-          <span style={{ color: "#22C55E" }}>
+          <span className="text-emerald-500">
             {formatModeLabel(currentMode)}
           </span>
         </p>
-        <p className="mt-1 text-xs" style={{ color: "#64748B" }}>
+        <p className="mt-1 text-xs text-slate-500">
           此页面的物品与玩法设置会应用到当前难度。留空的项目将采用 Unturned
           官方默认值。 如需切换难度，请到「基本设置」标签页修改「难度」并保存。
         </p>
@@ -1156,14 +1179,11 @@ function ConfigTxtTab({
       />
 
       {/* 方案 2：细节调整说明卡片——下方为未托管模块，各自独立卡片默认收起 */}
-      <div
-        className="rounded-md border px-3 py-2"
-        style={{ borderColor: "#334059", backgroundColor: "#1E293B" }}
-      >
-        <p className="text-xs" style={{ color: "#94A3B8" }}>
+      <div className="panel-card !p-3">
+        <p className="text-xs text-slate-400">
           细节调整
         </p>
-        <p className="mt-1 text-xs" style={{ color: "#64748B" }}>
+        <p className="mt-1 text-xs text-slate-500">
           以下按模块分组，展开可编辑高级选项。不了解含义的字段请保留默认（留空 =
           使用官方默认值）。
         </p>
@@ -1284,8 +1304,7 @@ function RawSectionBlock({
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="text-xs px-2 h-6 rounded"
-          style={{ color: "#94A3B8" }}
+          className="text-xs px-2 h-6 rounded text-slate-400"
         >
           {open ? "收起" : "展开"}
         </button>
@@ -1474,6 +1493,9 @@ function WorkshopTab({
   onToggleSelect,
   onToggleStatus,
   onRemove,
+  onUpdate,
+  onStatusFilter,
+  updating,
 }: {
   rows: WorkshopRow[];
   paged: WorkshopRow[];
@@ -1485,6 +1507,9 @@ function WorkshopTab({
   onToggleSelect: (id: string) => void;
   onToggleStatus: (id: string) => void;
   onRemove: (id: string) => void;
+  onUpdate: (onlySelected: boolean) => void;
+  onStatusFilter: (v: string) => void;
+  updating: boolean;
 }) {
   const rowData = paged.map((r) => ({
     _key: r.fileId,
@@ -1500,8 +1525,7 @@ function WorkshopTab({
         {r.manualPlacement && (
           <span
             title="手动放置，无自动更新"
-            className="shrink-0 px-1.5 py-0.5 rounded text-xs"
-            style={{ backgroundColor: "rgba(245,158,11,0.15)", color: "#F59E0B" }}
+            className="panel-badge-manual shrink-0 px-1.5 py-0.5 rounded text-xs"
           >
             手动
           </span>
@@ -1516,13 +1540,13 @@ function WorkshopTab({
       <div className="flex items-center gap-2">
         <button
           onClick={() => onToggleStatus(r.fileId)}
-          className={`px-2.5 py-0.5 rounded text-xs text-white ${r.status === "enabled" ? "bg-red-500" : "bg-emerald-500"}`}
+          className={`panel-ws-btn px-2.5 py-0.5 rounded text-xs text-white ${r.status === "enabled" ? "panel-ws-disable" : "panel-ws-enable"}`}
         >
           {r.status === "enabled" ? "禁用" : "启用"}
         </button>
         <button
           onClick={() => onRemove(r.fileId)}
-          className="px-2.5 py-0.5 rounded text-xs bg-red-500 text-black"
+          className="panel-ws-remove px-2.5 py-0.5 rounded text-xs text-black"
         >
           移除
         </button>
@@ -1533,29 +1557,47 @@ function WorkshopTab({
   return (
     <div className="flex flex-col h-full">
       {/* Filter bar */}
-      <div className="shrink-0 p-4 pb-2 flex flex-wrap items-center gap-3">
-        <SearchInput
-          value={search}
-          onChange={onSearch}
-          placeholder="筛选Mod..."
-          width={200}
-        />
-        <div
-          className="flex items-center rounded-md px-3 h-9 text-sm text-slate-400 border border-slate-700 bg-slate-950"
-          style={{ width: 120 }}
-        >
-          {statusFilter}
+      <div className="shrink-0 p-4 pb-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 flex-1 min-w-0">
+          <div className="flex-1 sm:flex-none sm:w-[200px] min-w-0 [&>div]:w-full">
+            <SearchInput
+              value={search}
+              onChange={onSearch}
+              placeholder="筛选Mod..."
+              width={200}
+            />
+          </div>
+          <Select value={statusFilter} onValueChange={(v) => onStatusFilter(v ?? "全部状态")}>
+            <SelectTrigger className="h-9 w-[130px] shrink-0 text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="全部状态">全部状态</SelectItem>
+              <SelectItem value="已应用">已应用</SelectItem>
+              <SelectItem value="待应用">待应用</SelectItem>
+              <SelectItem value="未启用">未启用</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
-        <div className="flex-1" />
-        <Button
-          size="sm"
-          className="h-9 text-xs gap-1 bg-emerald-500 text-white"
-        >
-          一键更新
-        </Button>
-        <Button size="sm" variant="outline" className="h-9 text-xs gap-1">
-          批量更新
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            className="h-9 text-xs gap-1 flex-1 sm:flex-none"
+            disabled={updating}
+            onClick={() => onUpdate(false)}
+          >
+            一键更新
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-9 text-xs gap-1 flex-1 sm:flex-none"
+            disabled={updating}
+            onClick={() => onUpdate(true)}
+          >
+            {updating ? "更新中…" : "批量更新"}
+          </Button>
+        </div>
       </div>
       <div className="shrink-0 mx-4 border-t border-slate-800" />
       <div className="flex flex-col flex-1 px-4">
