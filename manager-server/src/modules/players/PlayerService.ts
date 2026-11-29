@@ -165,8 +165,10 @@ export class PlayerService implements IPlayerService {
         if (!itemId || !Number.isInteger(itemId) || itemId < 1 || itemId > 65535) {
           throw new AppError("invalid-item-id", "物资 ID 不正确", 400);
         }
-        // 只接受纯数字，避免命令注入
-        command = `give ${steamId} ${itemId} ${amount}`;
+        // 只接受纯数字，避免命令注入。
+        // Unturned 服务端命令用斜杠分隔参数（Give [SteamID|Player]/[ItemID]/[Amount]），
+        // 空格分隔会被当成多个命令而无效。
+        command = `give ${steamId}/${itemId}/${amount}`;
         message = `已下发发放物资命令（编号 ${itemId} × ${amount}）`;
         break;
       }

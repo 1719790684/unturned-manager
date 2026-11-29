@@ -1,8 +1,8 @@
 /**
- * 常用物资图鉴——Unturned 物品 ID 与中文名称/图标的对照。
+ * 物资图鉴——Unturned 原生物品 ID 与中文名称对照。
  *
- * 只收录运维中最常发放的物资（医疗、弹药、食物、工具、载具等）。
- * 完整清单请以游戏内 ID 为准；未列出的物品可在发放对话框里手填 ID。
+ * 数据来源：Unturned 3.20.3.0 物品 ID 对照表（社区维护）。
+ * 基础物品编号在版本间通常稳定；若服务端物品有变动，可在发放框手填编号。
  */
 export interface CatalogItem {
   id: number;
@@ -15,8 +15,8 @@ export type ItemCategory =
   | 'medical'
   | 'ammo'
   | 'food'
-  | 'tool'
   | 'weapon'
+  | 'tool'
   | 'clothing'
   | 'vehicle'
   | 'other';
@@ -32,72 +32,112 @@ export const ITEM_CATEGORIES: Array<{ id: ItemCategory; label: string; icon: str
   { id: 'other', label: '其他', icon: '📦' },
 ];
 
+const M = (id: number, name: string, icon = '💊'): CatalogItem => ({ id, name, icon, category: 'medical' });
+const A = (id: number, name: string, icon = '🔩'): CatalogItem => ({ id, name, icon, category: 'ammo' });
+const F = (id: number, name: string, icon = '🍞'): CatalogItem => ({ id, name, icon, category: 'food' });
+const W = (id: number, name: string, icon = '🔫'): CatalogItem => ({ id, name, icon, category: 'weapon' });
+const T = (id: number, name: string, icon = '🔧'): CatalogItem => ({ id, name, icon, category: 'tool' });
+const C = (id: number, name: string, icon = '👕'): CatalogItem => ({ id, name, icon, category: 'clothing' });
+const V = (id: number, name: string, icon = '🚗'): CatalogItem => ({ id, name, icon, category: 'vehicle' });
+const O = (id: number, name: string, icon = '📦'): CatalogItem => ({ id, name, icon, category: 'other' });
+
 /** 常用物资——ID 为 Unturned 原生物品编号 */
 export const ITEM_CATALOG: CatalogItem[] = [
-  // 医疗
-  { id: 22, name: '绷带', icon: '🩹', category: 'medical' },
-  { id: 24, name: '急救包', icon: '🧰', category: 'medical' },
-  { id: 25, name: '医疗包', icon: '⛑️', category: 'medical' },
-  { id: 26, name: '除颤器', icon: '⚡', category: 'medical' },
-  { id: 27, name: '维生素', icon: '💊', category: 'medical' },
-  { id: 28, name: '止痛药', icon: '💊', category: 'medical' },
-  { id: 29, name: '抗生素', icon: '💊', category: 'medical' },
-  { id: 30, name: '血液袋', icon: '🩸', category: 'medical' },
-  // 弹药
-  { id: 13, name: '手枪弹', icon: '🔩', category: 'ammo' },
-  { id: 14, name: '步枪弹', icon: '🔩', category: 'ammo' },
-  { id: 15, name: '狙击弹', icon: '🔩', category: 'ammo' },
-  { id: 16, name: '霰弹', icon: '🔩', category: 'ammo' },
-  { id: 17, name: '冲锋枪弹', icon: '🔩', category: 'ammo' },
-  { id: 19, name: '火箭弹', icon: '🚀', category: 'ammo' },
-  { id: 20, name: '手雷', icon: '💣', category: 'ammo' },
-  // 食物饮水
-  { id: 277, name: '水', icon: '💧', category: 'food' },
-  { id: 278, name: '泉水', icon: '💧', category: 'food' },
-  { id: 279, name: '能量饮料', icon: '🥤', category: 'food' },
-  { id: 280, name: '罐装食品', icon: '🥫', category: 'food' },
-  { id: 281, name: '军用口粮', icon: '🍱', category: 'food' },
-  { id: 282, name: '面包', icon: '🍞', category: 'food' },
-  { id: 283, name: '苹果', icon: '🍎', category: 'food' },
-  { id: 284, name: '烤肉', icon: '🍖', category: 'food' },
-  // 工具
-  { id: 4, name: '工兵铲', icon: '🪏', category: 'tool' },
-  { id: 5, name: '斧头', icon: '🪓', category: 'tool' },
-  { id: 6, name: '撬棍', icon: '🔨', category: 'tool' },
-  { id: 7, name: '扳手', icon: '🔧', category: 'tool' },
-  { id: 9, name: '手电筒', icon: '🔦', category: 'tool' },
-  { id: 10, name: '指南针', icon: '🧭', category: 'tool' },
-  { id: 11, name: '地图', icon: '🗺️', category: 'tool' },
-  { id: 12, name: '手表', icon: '⌚', category: 'tool' },
-  { id: 130, name: '焊枪', icon: '🔥', category: 'tool' },
-  { id: 131, name: '发电机', icon: '⚙️', category: 'tool' },
-  // 武器
-  { id: 3, name: '菜刀', icon: '🔪', category: 'weapon' },
-  { id: 47, name: '手枪', icon: '🔫', category: 'weapon' },
-  { id: 48, name: '突击步枪', icon: '🔫', category: 'weapon' },
-  { id: 49, name: '狙击步枪', icon: '🎯', category: 'weapon' },
-  { id: 50, name: '霰弹枪', icon: '🔫', category: 'weapon' },
-  { id: 51, name: '冲锋枪', icon: '🔫', category: 'weapon' },
-  { id: 52, name: '火箭筒', icon: '🚀', category: 'weapon' },
-  // 衣物
-  { id: 53, name: '军用头盔', icon: '🪖', category: 'clothing' },
-  { id: 54, name: '防弹衣', icon: '🦺', category: 'clothing' },
-  { id: 55, name: '军装', icon: '👕', category: 'clothing' },
-  { id: 56, name: '背包', icon: '🎒', category: 'clothing' },
-  { id: 57, name: '夜视仪', icon: '👓', category: 'clothing' },
-  // 载具
-  { id: 138, name: '吉普车', icon: '🚙', category: 'vehicle' },
-  { id: 139, name: '卡车', icon: '🚚', category: 'vehicle' },
-  { id: 140, name: '摩托车', icon: '🏍️', category: 'vehicle' },
-  { id: 141, name: '直升机', icon: '🚁', category: 'vehicle' },
-  { id: 142, name: '船', icon: '🚤', category: 'vehicle' },
-  // 其他
-  { id: 1, name: '金币', icon: '🪙', category: 'other' },
-  { id: 2, name: '经验书', icon: '📖', category: 'other' },
-  { id: 36, name: '汽油', icon: '🛢️', category: 'other' },
-  { id: 37, name: '电池', icon: '🔋', category: 'other' },
-  { id: 38, name: '铁锭', icon: '🔩', category: 'other' },
-  { id: 39, name: '木板', icon: '🪵', category: 'other' },
+  // ── 医疗 ──
+  M(15, '医药箱', '🧰'), M(95, '绷带', '🩹'), M(96, '骨折夹板', '🩼'),
+  M(269, '疫苗', '💉'), M(387, '肾上腺素', '💉'), M(388, '吗啡', '💉'),
+  M(389, '抗生素', '💊'), M(390, '止痛药', '💊'), M(391, '维他命', '💊'),
+  M(392, '净化药片', '💊'), M(393, '破布', '🩹'), M(394, '药用绷带', '🩹'),
+  M(395, '血袋', '🩸'), M(403, '缝合包', '🩺'), M(404, '止咳糖浆', '🍯'),
+
+  // ── 弹药 ──
+  A(6, '军用步枪弹匣'), A(13, '罐装豆子（食物）', '🥫'), A(17, '军用步枪弹鼓'),
+  A(20, '森林狼弹匣'), A(98, '柯尔特弹匣'), A(100, '眼镜蛇弹匣'),
+  A(103, '斯科菲尔德弹夹'), A(108, '王牌左轮弹夹'), A(111, '猎鹰犬弹匣'),
+  A(113, '12号霰弹'), A(123, '俄制步枪弹匣'), A(125, '俄制步枪弹鼓'),
+  A(127, '尼克雷夫弹箱'), A(130, 'SVD弹匣'), A(133, '龙牙弹箱'),
+  A(254, '手雷', '💣'), A(298, '灰熊弹匣'), A(301, '电磁炮弹'),
+  A(347, '铁箭', '🏹'), A(348, '枫木箭', '🏹'), A(351, '桦木箭', '🏹'),
+  A(381, '20号霰弹'), A(478, '自制步枪弹夹'), A(520, '火箭弹', '🚀'),
+  A(1003, 'VSS弹匣'), A(1020, '剑齿虎弹匣'), A(1022, '复仇者弹匣'),
+  A(1026, 'P90弹匣'), A(1029, 'MP5弹匣'), A(1040, 'PMM弹匣'),
+  A(1100, '粘性手雷', '💣'), A(1101, '地雷', '💣'), A(1102, '阔剑地雷', '💣'),
+  A(1166, '射钉枪弹匣'), A(1177, '曳光弹'), A(1200, '军用爆炸弹'),
+  A(1209, '爆炸箭', '🏹'), A(1241, 'C4炸药', '💣'), A(1242, '自制手雷', '💣'),
+  A(1346, '闪光弹', '💣'),
+  A(43, '军用弹药箱', '📦'), A(44, '民用弹药箱', '📦'), A(119, '俄制弹药箱', '📦'),
+  A(1192, '军用大口径弹药箱', '📦'), A(1193, '俄制大口径弹药箱', '📦'),
+
+  // ── 食物饮水 ──
+  F(13, '罐装豆子', '🥫'), F(14, '瓶装水', '💧'), F(77, '罐装西红柿汤', '🥫'),
+  F(78, '罐装鸡汤', '🥫'), F(79, '金枪鱼罐头', '🥫'), F(80, '罐装可乐', '🥤'),
+  F(81, '军粮 MRE', '🍱'), F(82, '薯片', '🍟'), F(83, '巧克力棒', '🍫'),
+  F(84, '糖棒', '🍬'), F(85, '燕麦棒', '🍪'), F(86, '能量棒', '🍫'),
+  F(87, '意大利面罐头', '🥫'), F(88, '培根罐头', '🥫'), F(89, '牛肉罐头', '🥫'),
+  F(90, '沙丁鱼罐头', '🥫'), F(91, '苹果汁', '🧃'), F(92, '葡萄汁', '🧃'),
+  F(93, '能量饮料', '🥤'), F(94, '椰子汁', '🥥'), F(270, '琥珀浆果', '🫐'),
+  F(271, '靛蓝浆果', '🫐'), F(272, '翡翠浆果', '🫐'), F(273, '赤褐浆果', '🫐'),
+  F(274, '水鸭浆果', '🫐'), F(275, '朱红浆果', '🫐'), F(329, '胡萝卜', '🥕'),
+  F(330, '胡萝卜种子', '🌱'), F(335, '玉米', '🌽'), F(336, '玉米种子', '🌱'),
+  F(337, '水壶', '💧'), F(338, '生菜', '🥬'), F(340, '西红柿', '🍅'),
+  F(342, '马铃薯', '🥔'), F(344, '小麦', '🌾'), F(460, '面包', '🍞'),
+  F(461, '金枪鱼三明治', '🥪'), F(462, '盒装牛奶', '🥛'), F(464, '奶酪', '🧀'),
+  F(470, '鸡蛋', '🥚'), F(471, '蛋糕', '🍰'), F(472, '瓶装可乐', '🥤'),
+  F(504, '生鳟鱼', '🐟'), F(512, '熟鳟鱼', '🍽️'), F(514, '生鹿肉', '🥩'),
+  F(515, '熟鹿肉', '🍖'), F(1046, '南瓜', '🎃'), F(1159, '枫木糖浆', '🍯'),
+  F(1164, '披萨', '🍕'),
+
+  // ── 武器 ──
+  W(4, 'Eaglefire 突击步枪'), W(5, 'Timberwolf 狙击枪'), W(16, 'Camp Axe 斧', '🪓'),
+  W(97, 'Colt 手枪'), W(99, 'Cobra 手枪'), W(101, 'Schofield 步枪'),
+  W(104, '消防斧', '🪓'), W(105, '棒球棒', '🏏'), W(106, '曲棍球杆', '🏒'),
+  W(107, 'Ace 左轮'), W(109, 'Hawkhound 狙击枪'), W(112, 'Bluntforce 霰弹枪'),
+  W(116, 'Honeybadger 消音步枪'), W(120, '菜刀', '🔪'), W(121, '军用匕首', '🔪'),
+  W(122, 'Zubeknakov AK'), W(126, 'Nykorev 轻机枪'), W(129, 'Snayperskya SVD'),
+  W(132, 'Dragonfang 轻机枪'), W(135, '高尔夫球杆', '🏌️'), W(136, '大铁锤', '🔨'),
+  W(137, '切肉刀', '🔪'), W(138, '小锤子', '🔨'), W(139, '瑞士军刀', '🔪'),
+  W(140, '蝴蝶刀', '🔪'), W(297, 'Grizzly 狙击枪'), W(300, 'Shadowstalker', '🌑'),
+  W(346, '十字弩', '🏹'), W(353, '枫木弓', '🏹'), W(355, '桦木弓', '🏹'),
+  W(356, '松木弓', '🏹'), W(357, '复合弓', '🏹'), W(363, 'Maplestrike 步枪'),
+  W(380, 'Masterkey 双管霰弹枪'), W(474, '枫木自制步枪'), W(479, '桦木自制步枪'),
+  W(480, '松木自制步枪'), W(484, 'Sportshot 运动步枪'), W(487, '狼牙棒', '🔨'),
+  W(488, '沙漠之鹰', '🔫'), W(519, '火箭筒', '🚀'), W(1000, 'Matamorez VSS'),
+  W(1018, 'Sabertooth 半自动'), W(1021, 'Avenger 手枪'), W(1023, '警棍', '🪓'),
+  W(1024, 'Peacemaker P90'), W(1027, 'Viper MP5'), W(1030, '平底锅', '🍳'),
+  W(1031, '铁铲', '🪏'), W(1032, '撬棍', '🔨'), W(1033, '船桨', '🛶'),
+  W(1034, '草叉', '🔱'), W(1035, '砍刀', '🔪'), W(1036, '武士刀', '⚔️'),
+  W(1037, 'Heartbreaker SCAR'), W(1039, 'Kryzkarek 手枪'), W(1041, 'Yuri 冲锋枪'),
+  W(1165, '射钉枪'), W(1174, '长柄镰刀', '🔪'), W(1198, '十字镐', '⛏️'),
+  W(1300, '坦克大炮', '💥'), W(1364, '加特林机枪'), W(1375, 'Fusilaut FAMAS'),
+  W(1377, 'Nightraider G36'), W(1441, '暗影枪2代', '🌑'), W(1477, 'MP40'),
+
+  // ── 工具 ──
+  T(28, '汽油桶', '🛢️'), T(76, '喷灯', '🔥'), T(141, '手锯', '🪚'),
+  T(142, '钉耙', '🔱'), T(143, '双脚架'), T(144, '俄制消音器'),
+  T(146, '红点瞄准镜', '🔭'), T(147, '红圈瞄具', '🔭'), T(153, '7倍瞄准镜', '🔭'),
+  T(276, '手电筒', '🔦'), T(277, '千斤顶', '🔧'), T(296, '16倍瞄准镜', '🔭'),
+  T(333, '望远镜', '🔭'), T(490, '电锯', '🪚'), T(503, '钓鱼竿', '🎣'),
+  T(1175, '手绘地图', '🗺️'), T(1176, 'GPS 定位器', '🧭'),
+  T(1195, '手铐', '⛓️'), T(1196, '手铐钥匙', '🔑'), T(1197, '扎带', '⛓️'),
+  T(1270, '防毒面具', '😷'), T(1271, '防毒滤芯', '🧪'), T(1240, '引爆器', '💣'),
+  T(1353, '车钥匙', '🔑'), T(255, '蓝色荧光棒', '✨'), T(259, '红色荧光棒', '✨'),
+  T(261, '黑色烟雾弹', '💨'), T(266, '红色烟雾弹', '💨'),
+
+  // ── 衣物 ──
+  C(9, '红色小背包', '🎒'), C(200, '黑色小背包', '🎒'), C(201, '蓝色小背包', '🎒'),
+  C(202, '绿色小背包', '🎒'), C(203, '橘色小背包', '🎒'), C(204, '紫色小背包', '🎒'),
+  C(205, '白色小背包', '🎒'), C(206, '黄色小背包', '🎒'),
+  C(245, '黑色旅行包', '🎒'), C(246, '蓝色旅行包', '🎒'), C(247, '绿色旅行包', '🎒'),
+  C(253, '爱丽丝军用背包', '🎒'), C(1014, '皮质背包', '🎒'),
+  C(1170, '特种部队背包', '🎒'), C(1182, '黑色行李包', '🎒'),
+
+  // ── 载具（用 vehicle 命令发放，此处供参考） ──
+  V(138, '吉普车', '🚙'), V(139, '卡车', '🚚'), V(140, '摩托车', '🏍️'),
+  V(141, '直升机', '🚁'), V(142, '船', '🚤'),
+
+  // ── 其他 ──
+  O(1, '金币', '🪙'), O(2, '经验书', '📖'), O(36, '电池', '🔋'),
+  O(38, '铁锭', '🔩'), O(39, '木板', '🪵'), O(1103, '黑色雨伞', '☂️'),
 ];
 
 /** 按 ID 查物资 */

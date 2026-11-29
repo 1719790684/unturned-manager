@@ -159,9 +159,10 @@ describe("PlayerService 管理命令", () => {
       amount: 5,
     });
     expect(result.ok).toBe(true);
+    // Unturned 命令参数是斜杠分隔，不是空格
     expect(pty.write).toHaveBeenCalledWith(
       "S1",
-      "give 76561198296194775 22 5\n",
+      "give 76561198296194775/22/5\n",
     );
   });
 
