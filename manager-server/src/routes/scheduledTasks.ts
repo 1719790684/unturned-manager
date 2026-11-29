@@ -14,6 +14,8 @@ const TaskInputSchema = z.object({
   weekday: z.string().min(1).max(40),
   shellCommand: z.string().min(1).max(200),
   enabled: z.boolean(),
+  reminderMinutes: z.number().int().min(0).max(120).optional(),
+  reminderMessage: z.string().max(200).optional(),
 });
 
 const TaskPatchSchema = TaskInputSchema.partial();

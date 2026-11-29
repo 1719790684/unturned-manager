@@ -97,6 +97,8 @@ type TaskRow = {
   weekday: string;
   action: string;
   enabled: number;
+  reminder_minutes: number | null;
+  reminder_message: string | null;
   last_run: string | null;
   created_at: string;
 };
@@ -112,6 +114,8 @@ function toTask(row: TaskRow): ScheduledTask {
     weekday: row.weekday,
     shellCommand: row.action,
     enabled: row.enabled === 1,
+    reminderMinutes: row.reminder_minutes ?? undefined,
+    reminderMessage: row.reminder_message ?? undefined,
     lastRun: row.last_run,
     createdAt: row.created_at,
   };
@@ -126,6 +130,7 @@ function toTask(row: TaskRow): ScheduledTask {
 export class ScheduledTaskService implements IScheduledTaskService {
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastFiredMinute = new Map<string, string>();
+  private lastRemindedMinute = new Map<string, string>();
 
   constructor(
     private db: Database.Database,
@@ -155,11 +160,12 @@ export class ScheduledTaskService implements IScheduledTaskService {
     const id = crypto.randomUUID();
     const createdAt = new Date().toISOString();
     this.db.prepare(`
-      INSERT INTO scheduled_tasks (id, server_id, name, minute, hour, day, month, weekday, action, enabled, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO scheduled_tasks (id, server_id, name, minute, hour, day, month, weekday, action, enabled, reminder_minutes, reminder_message, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id, serverId, input.name, input.minute, input.hour, input.day,
-      input.month, input.weekday, input.shellCommand, input.enabled ? 1 : 0, createdAt,
+      input.month, input.weekday, input.shellCommand, input.enabled ? 1 : 0,
+      input.reminderMinutes ?? null, input.reminderMessage ?? null, createdAt,
     );
     return this.getOne(serverId, id);
   }
@@ -172,11 +178,12 @@ export class ScheduledTaskService implements IScheduledTaskService {
     validateAction(merged.shellCommand);
     this.db.prepare(`
       UPDATE scheduled_tasks
-      SET name = ?, minute = ?, hour = ?, day = ?, month = ?, weekday = ?, action = ?, enabled = ?
+      SET name = ?, minute = ?, hour = ?, day = ?, month = ?, weekday = ?, action = ?, enabled = ?, reminder_minutes = ?, reminder_message = ?
       WHERE id = ? AND server_id = ?
     `).run(
       merged.name, merged.minute, merged.hour, merged.day, merged.month,
-      merged.weekday, merged.shellCommand, merged.enabled ? 1 : 0, id, serverId,
+      merged.weekday, merged.shellCommand, merged.enabled ? 1 : 0,
+      merged.reminderMinutes ?? null, merged.reminderMessage ?? null, id, serverId,
     );
     return this.getOne(serverId, id);
   }
@@ -226,6 +233,22 @@ export class ScheduledTaskService implements IScheduledTaskService {
       const now = new Date();
       const minuteKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${now.getMinutes()}`;
       for (const row of rows) {
+        // 提前提醒：当前时间 + 提前量若正好命中 cron，就发一次游戏内公告
+        const reminderMinutes = row.reminder_minutes ?? 0;
+        if (reminderMinutes > 0 && this.lastRemindedMinute.get(row.id) !== minuteKey) {
+          const due = new Date(now.getTime() + reminderMinutes * 60_000);
+          if (
+            fieldMatches(row.minute, due.getMinutes(), 0, 59) &&
+            fieldMatches(row.hour, due.getHours(), 0, 23) &&
+            fieldMatches(row.day, due.getDate(), 1, 31) &&
+            fieldMatches(row.month, due.getMonth() + 1, 1, 12) &&
+            fieldMatches(row.weekday, due.getDay(), 0, 6)
+          ) {
+            this.lastRemindedMinute.set(row.id, minuteKey);
+            this.sendReminder(row);
+          }
+        }
+
         const fired = this.lastFiredMinute.get(row.id);
         if (fired === minuteKey) continue;
         if (
@@ -241,6 +264,20 @@ export class ScheduledTaskService implements IScheduledTaskService {
       }
     } catch (err) {
       logger.error({ err }, '定时任务检查失败');
+    }
+  }
+
+  /** 发送提前提醒公告——过滤掉会被 bash 解释的字符 */
+  private sendReminder(row: TaskRow): void {
+    const minutes = row.reminder_minutes ?? 0;
+    const fallback = `${row.name} 将在 ${minutes} 分钟后执行，请及时保存并撤离危险区域`;
+    const raw = (row.reminder_message ?? '').trim() || fallback;
+    const message = raw.replace(/["\r\n$`\\]/g, ' ').trim();
+    try {
+      this.ptyManager.write(row.server_id as ServerId, `Say "${message}"\n`);
+      logger.info({ taskId: row.id, serverId: row.server_id, minutes }, '定时任务已发送提前提醒');
+    } catch (err) {
+      logger.error({ err, taskId: row.id }, '定时任务提醒发送失败');
     }
   }
 

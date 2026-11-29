@@ -35,6 +35,8 @@ export const scheduledTaskSchema = z.object({
   weekday: z.string().min(1, "周必填"),
   shellCommand: z.string().min(1, "请输入要执行的命令"),
   enabled: z.boolean(),
+  reminderMinutes: z.number().int().min(0).max(120).optional().default(0),
+  reminderMessage: z.string().max(200).optional().default(""),
 });
 export type ScheduledTaskForm = z.infer<typeof scheduledTaskSchema>;
 

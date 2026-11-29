@@ -9,7 +9,9 @@ function makeDb(): Database.Database {
     CREATE TABLE scheduled_tasks (
       id TEXT PRIMARY KEY, server_id TEXT NOT NULL, name TEXT NOT NULL,
       minute TEXT, hour TEXT, day TEXT, month TEXT, weekday TEXT,
-      action TEXT NOT NULL, enabled INTEGER DEFAULT 1, last_run TEXT, created_at TEXT NOT NULL
+      action TEXT NOT NULL, enabled INTEGER DEFAULT 1,
+      reminder_minutes INTEGER, reminder_message TEXT,
+      last_run TEXT, created_at TEXT NOT NULL
     );
   `);
   return db;
@@ -84,6 +86,19 @@ describe('ScheduledTaskService — 定时任务', () => {
     await expect(svc.create('NOPE' as never, validInput)).rejects.toMatchObject({
       code: 'server-not-found',
     });
+  });
+
+  it('提前提醒字段能保存与读取', async () => {
+    const task = await svc.create('S1' as never, {
+      ...validInput,
+      reminderMinutes: 5,
+      reminderMessage: '服务器即将重启，请保存',
+    });
+    expect(task.reminderMinutes).toBe(5);
+    expect(task.reminderMessage).toContain('请保存');
+    const updated = await svc.update('S1' as never, task.id, { reminderMinutes: 10 });
+    expect(updated.reminderMinutes).toBe(10);
+    expect(updated.reminderMessage).toBe('服务器即将重启，请保存');
   });
 
   it('启动与销毁调度器不抛错', () => {

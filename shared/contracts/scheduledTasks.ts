@@ -15,6 +15,10 @@ export interface ScheduledTask {
    */
   shellCommand: string;
   enabled: boolean;
+  /** 提前多少分钟发公告（0/未设置 = 不提醒） */
+  reminderMinutes?: number;
+  /** 公告内容 */
+  reminderMessage?: string;
   lastRun: string | null;
   createdAt: string;
 }
@@ -29,6 +33,8 @@ export interface ScheduledTaskInput {
   weekday: string;
   shellCommand: string;
   enabled: boolean;
+  reminderMinutes?: number;
+  reminderMessage?: string;
 }
 
 /** 定时任务服务 */

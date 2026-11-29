@@ -23,7 +23,7 @@ interface ScheduledTaskDialogProps {
   open: boolean;
   serverId: string;
   /** 编辑模式:传入已有任务;新增模式不传 */
-  task?: { id?: string; name: string; minute: string; hour: string; day: string; month: string; weekday: string; shellCommand: string; enabled: boolean } | null;
+  task?: { id?: string; name: string; minute: string; hour: string; day: string; month: string; weekday: string; shellCommand: string; enabled: boolean; reminderMinutes?: number; reminderMessage?: string } | null;
   onClose: () => void;
   onSaved?: () => void;
 }
@@ -50,6 +50,8 @@ export function ScheduledTaskDialog({ open, serverId, task, onClose, onSaved }: 
       weekday: task?.weekday ?? '*',
       shellCommand: task?.shellCommand ?? '',
       enabled: task?.enabled ?? true,
+      reminderMinutes: task?.reminderMinutes ?? 0,
+      reminderMessage: task?.reminderMessage ?? '',
     },
   });
 
@@ -64,9 +66,11 @@ export function ScheduledTaskDialog({ open, serverId, task, onClose, onSaved }: 
         weekday: task.weekday,
         shellCommand: task.shellCommand,
         enabled: task.enabled,
+        reminderMinutes: task.reminderMinutes ?? 0,
+        reminderMessage: task.reminderMessage ?? '',
       });
     } else if (open) {
-      reset({ name: '', minute: '0', hour: '4', day: '*', month: '*', weekday: '*', shellCommand: '', enabled: true });
+      reset({ name: '', minute: '0', hour: '4', day: '*', month: '*', weekday: '*', shellCommand: '', enabled: true, reminderMinutes: 0, reminderMessage: '' });
     }
   }, [open, task, reset]);
 
@@ -142,6 +146,43 @@ export function ScheduledTaskDialog({ open, serverId, task, onClose, onSaved }: 
             可填：restart（重启）、stop（停服）、save（存档）、backup（备份）、broadcast:内容（游戏内公告）
           </p>
           {errors.shellCommand && <p role="alert" className="text-sm mt-1" style={{ color: '#EF4444' }}>{errors.shellCommand.message}</p>}
+        </div>
+
+        <div className="rounded-md border border-slate-700 px-3 py-2 space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="text-sm text-slate-400">提前提醒</label>
+            <Controller
+              control={control}
+              name="reminderMinutes"
+              render={({ field: f }) => (
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={0}
+                    max={120}
+                    value={f.value ?? 0}
+                    onChange={(e) => f.onChange(Number(e.target.value))}
+                    className="w-16 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-sm text-slate-100"
+                    aria-label="提前提醒分钟数"
+                  />
+                  <span className="text-xs text-slate-500">分钟（0 = 不提醒）</span>
+                </div>
+              )}
+            />
+          </div>
+          <Controller
+            control={control}
+            name="reminderMessage"
+            render={({ field: f }) => (
+              <Input
+                {...f}
+                value={f.value ?? ''}
+                placeholder="留空使用默认：任务将在 N 分钟后执行，请及时保存并撤离"
+                className="h-9 text-sm"
+              />
+            )}
+          />
+          <p className="text-xs text-slate-500">到点前会在游戏里发一条公告，让玩家有时间保存</p>
         </div>
 
         <div className="flex items-center justify-between rounded-md border border-slate-700 px-3 py-2">
