@@ -133,7 +133,7 @@ app.use(
     container.configService,
   ),
 );
-app.use("/api/servers", createConfigRouter(container.configService));
+app.use("/api/servers", createConfigRouter(container.configService, container.serverManager));
 app.use("/api/servers", createFilesRouter(container.filesService));
 // 面板级文件浏览（sc:design §7.6）——不依赖具体实例，浏览 installDir 根目录
 app.use("/api/files", createPanelFilesRouter(container.filesService));

@@ -66,7 +66,7 @@ export function ServerControlCard({
   const dirty = draft !== commands;
   const startCommandDirty = startCommandDraft !== startCommand;
   const pending = pendingId === serverId;
-  const isRunning = serverState === "RUNNING";
+  const isRunning = serverState === "RUNNING" || serverState === "STARTING";
 
   const [gsltConfirmOpen, setGsltConfirmOpen] = useState(false);
 
@@ -248,7 +248,7 @@ export function ServerControlCard({
             variant="secondary"
             size="sm"
             onClick={handleSaveCommands}
-            disabled={!dirty}
+            disabled={!dirty || isRunning}
             className="h-9 text-sm gap-1"
           >
             <Save size={12} /> 保存

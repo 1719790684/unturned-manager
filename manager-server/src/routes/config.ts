@@ -1,6 +1,7 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
-import type { IConfigService } from '@unturned-manager/shared';
+import type { IConfigService, IServerManager } from '@unturned-manager/shared';
+import { AppError } from '../utils/AppError.js';
 import {
   WriteCommandsDatSchema,
   WriteCommandsRawSchema,
@@ -11,9 +12,23 @@ import { authenticateToken } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 
-export function createConfigRouter(configService: IConfigService): Router {
+export function createConfigRouter(configService: IConfigService, serverManager: IServerManager): Router {
   const router = Router();
   router.use(authenticateToken);
+
+  // 服务端运行时禁止改核心配置——避免端口/地图变动导致运行中的实例错乱
+  const guardRunningConfig: RequestHandler = (req, _res, next) => {
+    const state = serverManager.getState(req.params.id as never);
+    if (state === 'RUNNING' || state === 'STARTING') {
+      next(new AppError(
+        'config-running-forbidden',
+        '服务端正在运行，请先停止再修改配置',
+        409,
+      ));
+      return;
+    }
+    next();
+  };
 
   // Commands.dat
   router.get(
@@ -44,6 +59,7 @@ export function createConfigRouter(configService: IConfigService): Router {
 
   router.put(
     '/:id/config/commands/raw',
+    guardRunningConfig,
     validate(WriteCommandsRawSchema),
     asyncHandler(async (req, res) => {
       const body = req.body as { content: string; expectedMtime?: number };
@@ -59,6 +75,7 @@ export function createConfigRouter(configService: IConfigService): Router {
 
   router.put(
     '/:id/config/commands',
+    guardRunningConfig,
     validate(WriteCommandsDatSchema),
     asyncHandler(async (req, res) => {
       // body 用 schema 推断类型：手写 cast 会漏掉 loadouts 字段，导致「保存配置后 Loadout 未写入 Commands.dat」。
@@ -88,6 +105,7 @@ export function createConfigRouter(configService: IConfigService): Router {
 
   router.put(
     '/:id/config/txt',
+    guardRunningConfig,
     validate(WriteConfigTxtSchema),
     asyncHandler(async (req, res) => {
       const body = req.body as { sections: Record<string, { name: string; entries: Array<{ key: string; value: string | null; comment: string | null; known: boolean; type?: 'string' | 'bool' | 'int' }> }>; expectedMtime?: number };
