@@ -6,7 +6,14 @@
 
 - 已安装到实例：`Servers/zhoubaiTest001/Rocket/Plugins/UnturnedManager.PanelBridge.dll`
 - 快照路径：`Servers/<实例>/Rocket/PluginData/players.json`，每 3 秒更新
+- 物品图鉴：`Servers/<实例>/Rocket/PluginData/catalog.json`，插件启动时遍历 `Assets.find(EAssetType.ITEM, id)` 导出服务端全部真实物品（实测 1937 项），已用于生成前端图鉴
 - 已实测：面板发放 5 个绷带（ID 95）后，背包快照从 0 件变为 5 件，状态/位置/朝向均正常
+
+### 关于物品 ID 的准确性
+
+前端图鉴的 1937 条 ID 与名称来自本插件的服务端运行时导出，与服务端游戏版本完全一致。
+以前使用网上静态 ID 表（3.20 版）存在大量错误（例如 ID 4 实际是 Eaglefire 而非工兵铲、ID 277 实际是 Carjack 而非水），现已全部更正。
+服务端物品更新后，重新加载插件会刷新 `catalog.json`，可据此再生成前端图鉴。
 
 ## 提供的数据
 
