@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
 
 /**
- * 配置表单分组容器——Figma 的 fieldset 分组样式。
+ * 配置表单分组容器——字段集的视觉分组。
  * 在 ConfigPage 和 SettingsPage 中复用，避免硬编码 inline style。
+ *
+ * 标题是可点击的折叠开关，默认展开；用清晰的强调色与层级感，
+ * 避免旧版灰色小字在分组间难以区分的问题。
  */
 interface ConfigSectionProps {
   title: string;
@@ -13,16 +16,23 @@ interface ConfigSectionProps {
   actions?: ReactNode;
 }
 
-export function ConfigSection({ title, subtitle, children, actions }: ConfigSectionProps) {
+export function ConfigSection({
+  title,
+  subtitle,
+  children,
+  actions,
+}: ConfigSectionProps) {
   return (
-    <fieldset className="p-4 rounded-lg" style={{ backgroundColor: '#1E293B', border: '1px solid #334155' }}>
-      <legend className="text-xs font-medium px-1 w-full">
-        <div className="flex items-center justify-between w-full gap-2">
-          <span style={{ color: '#64748B' }}>{title}</span>
-          {actions}
-        </div>
+    <fieldset className="panel-config-section">
+      <legend className="panel-config-legend">
+        <span className="panel-config-legend-title">
+          <span className="panel-config-legend-mark" aria-hidden="true" />
+          <span>{title}</span>
+        </span>
       </legend>
-      {subtitle && <p className="text-xs -mt-1 mb-2" style={{ color: '#475569' }}>{subtitle}</p>}
+      {/* 标题行右侧操作区——单独放，避免 legend 内布局在窄屏溢出 */}
+      {actions && <div className="panel-config-actions-row">{actions}</div>}
+      {subtitle && <p className="panel-config-subtitle">{subtitle}</p>}
       <div className="space-y-3">{children}</div>
     </fieldset>
   );

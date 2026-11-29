@@ -646,3 +646,92 @@ html[data-theme='compact'] .panel-ws-remove { color: #ef4444; }
   }
   .panel-tabbar::-webkit-scrollbar { display: none; }
 }
+
+/* ══════════════════════════════════════════════════════════════
+ * 配置分组标题——清晰的层级与强调色，替代旧的灰色小字
+ * ══════════════════════════════════════════════════════════════ */
+.panel-config-section {
+  border: var(--panel-border-width) solid var(--panel-card-border);
+  border-radius: var(--panel-card-radius);
+  background-color: var(--panel-card-bg);
+  padding: 1rem;
+}
+.panel-config-legend {
+  display: inline-block;
+  padding: 0 0.5rem;
+  font-size: 0.9375rem;      /* 15px——比旧版 11px 醒目 */
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-foreground);
+}
+.panel-config-legend-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.panel-config-legend-mark {
+  display: inline-block;
+  width: 3px;
+  height: 0.95em;
+  border-radius: 2px;
+  background-color: var(--panel-nav-active);
+  box-shadow: 0 0 8px var(--panel-nav-active-bg);
+}
+.panel-config-actions-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: -0.5rem 0 0.75rem;
+}
+.panel-config-subtitle {
+  margin: -0.25rem 0 0.75rem;
+  font-size: 0.75rem;
+  color: var(--panel-nav-idle);
+}
+/* 游戏主题——标题带渐变文字 */
+html[data-theme='game'] .panel-config-legend-title span:last-child {
+  background: linear-gradient(90deg, #fde047, #fb923c);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+/* 紧凑主题——全大写感、更细的强调条 */
+html[data-theme='compact'] .panel-config-legend {
+  font-size: 0.875rem;
+  letter-spacing: 0.06em;
+}
+html[data-theme='compact'] .panel-config-legend-mark {
+  height: 1em;
+  width: 2px;
+}
+
+/* ══════════════════════════════════════════════════════════════
+ * 移动端触摸目标——桌面 8 (32px) 的控件在手机上必须放大
+ * ══════════════════════════════════════════════════════════════ */
+@media (max-width: 767px) {
+  /* 输入 / 选择 / 按钮统一最小高度 44px（推荐触摸目标） */
+  .panel-main input:not([type='checkbox']):not([type='radio']),
+  .panel-main [role='combobox'],
+  .panel-main button {
+    min-height: 44px;
+  }
+  /* 复选框/单选框放大到 20px 并保持可点 */
+  .panel-main input[type='checkbox'],
+  .panel-main input[type='radio'] {
+    width: 20px !important;
+    height: 20px !important;
+    min-height: 20px !important;
+  }
+  /* 控件字号不小于 13px，避免小字难读 */
+  .panel-main input,
+  .panel-main [role='combobox'],
+  .panel-main button {
+    font-size: 13px !important;
+  }
+  /* 配置分组标题在手机上更醒目 */
+  .panel-config-legend { font-size: 1rem; }
+  .panel-config-section { padding: 0.875rem; }
+  /* 主标题加大 */
+  .panel-main h1 { font-size: 1.25rem !important; }
+  /* 字段标签（ConfigField / ConfigToggle 的 span）字号提升 */
+  .panel-main label > span:first-child { font-size: 13px !important; }
+}
