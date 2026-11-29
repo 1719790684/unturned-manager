@@ -20,6 +20,12 @@ export const ModTimeRangeSchema = z.enum([
 /** 搜索类型 */
 export const ModSearchTypeSchema = z.enum(['text', 'id']);
 
+/** 单 Mod 操作路径参数——fileId 必须是纯数字，防止拼进路径后穿越删除 */
+export const ModFileIdParamsSchema = z.object({
+  id: z.string().regex(/^[A-Za-z0-9_-]+$/, '服务器实例不存在'),
+  fileId: z.string().regex(/^\d{1,19}$/, 'Workshop File ID 必须为 1-19 位数字'),
+});
+
 // ─── 核心数据对象 ─────────────────────────────────────────
 
 /** 单个 Mod 元数据（WebAPI GetDetails/QueryFiles 响应统一格式） */

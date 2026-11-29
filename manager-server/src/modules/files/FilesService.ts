@@ -1,5 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
+import { serverIdPattern } from '@unturned-manager/shared';
 import type {
   ServerId,
   IFilesService,
@@ -50,24 +51,28 @@ export class FilesService implements IFilesService {
     serverId: ServerId,
     relativePath: string,
   ): Promise<string> {
+    // 实例名必须合法——否则可拼进 ../ 逃出 Servers 目录
+    if (!serverIdPattern.test(serverId)) {
+      throw new AppError('server_not_found', '服务器实例不存在', 404);
+    }
     // 禁止非法字符
     if (relativePath.includes('\x00') || relativePath.includes('..')) {
       throw new AppError('path_invalid', '路径包含非法字符', 403);
     }
 
     const installDir = resolveInstallDir();
-    const baseDir = path.join(installDir, 'Servers', serverId);
-    const absPath = path.resolve(baseDir, relativePath);
+    const baseDir = path.resolve(installDir, 'Servers', serverId) + path.sep;
+    const absPath = path.resolve(installDir, 'Servers', serverId, relativePath);
 
-    // 前缀校验
-    if (!absPath.startsWith(path.resolve(baseDir))) {
+    // 前缀校验（带分隔符——避免 /Servers/foo2 绕过 /Servers/foo）
+    if (!absPath.startsWith(baseDir)) {
       throw new AppError('path_forbidden', '路径越界', 403);
     }
 
     // realpath 解析（文件不存在时跳过——用于 write/create 操作）
     try {
       const real = await fs.realpath(absPath);
-      if (!real.startsWith(path.resolve(baseDir))) {
+      if (!real.startsWith(baseDir)) {
         throw new AppError('path_forbidden', '符号链接越界', 403);
       }
       return real;
@@ -136,15 +141,16 @@ export class FilesService implements IFilesService {
     }
 
     const installDir = resolveInstallDir();
+    const root = path.resolve(installDir) + path.sep;
     const absPath = path.resolve(installDir, relativePath);
 
-    if (!absPath.startsWith(path.resolve(installDir))) {
+    if (absPath !== path.resolve(installDir) && !absPath.startsWith(root)) {
       throw new AppError('path_forbidden', '路径越界', 403);
     }
 
     try {
       const real = await fs.realpath(absPath);
-      if (!real.startsWith(path.resolve(installDir))) {
+      if (real !== path.resolve(installDir) && !real.startsWith(root)) {
         throw new AppError('path_forbidden', '符号链接越界', 403);
       }
       return real;
@@ -256,7 +262,7 @@ export class FilesService implements IFilesService {
     const newPath = path.join(dir, newName);
 
     // 校验新路径仍在白名单内
-    const baseDir = path.resolve(resolveInstallDir(), 'Servers', serverId);
+    const baseDir = path.resolve(resolveInstallDir(), 'Servers', serverId) + path.sep;
     if (!path.resolve(newPath).startsWith(baseDir)) {
       throw new AppError('path_forbidden', '重命名目标越界', 403);
     }

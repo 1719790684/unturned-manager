@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import fs from 'fs/promises';
 import { z } from 'zod';
-import type { IFilesService } from '@unturned-manager/shared';
+import { serverIdPattern, type IFilesService } from '@unturned-manager/shared';
 import { authenticateToken } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
@@ -23,6 +23,9 @@ function readQueryString(v: unknown): string {
 
 /** 解析并校验文件路径白名单（与 FilesService 一致：realpath + 白名单前缀） */
 async function resolveValidatedPath(serverId: string, relativePath: string): Promise<string> {
+  if (!serverIdPattern.test(serverId)) {
+    throw new AppError('server_not_found', '服务器实例不存在', 404);
+  }
   const baseDir = path.resolve(resolveInstallDir(), 'Servers', serverId);
   const absPath = path.resolve(baseDir, relativePath);
   if (!absPath.startsWith(baseDir + path.sep) && absPath !== baseDir) {

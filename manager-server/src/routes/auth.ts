@@ -52,11 +52,13 @@ export function createAuthRouter(authService: IAuthService): Router {
 
   router.post(
     '/logout',
+    authenticateToken,
     validate(LogoutSchema),
     asyncHandler(async (req, res) => {
       const { refreshJti } = req.body as { refreshJti?: string };
+      const user = (req as unknown as { user: { userId: number } }).user;
       if (refreshJti) {
-        await authService.logout(refreshJti);
+        await authService.logout(refreshJti, user.userId);
       }
       res.json({ data: { message: '已注销' } });
     }),

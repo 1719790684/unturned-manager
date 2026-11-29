@@ -18,6 +18,7 @@ import type {
 } from "@unturned-manager/shared";
 import { logger } from "../../utils/logger.js";
 import { AppError } from "../../utils/AppError.js";
+import { config } from "../../config.js";
 import { parseVdf } from "../workshop/VdfParser.js";
 
 const execFileAsync = promisify(execFile);
@@ -734,6 +735,7 @@ export class SteamCmdManager implements ISteamCmdManager {
     // 同 staging 连点 N 个 mod 全部进队串行跑。
     // 链上当前 promise：前一个跑完才接力。
     // race 兜底：finally 里 identity 比对，只删自己的 entry，不误删下一个覆盖进来的。
+    const hasPrev = this.downloadQueue.has(lockKey);
     const prev = this.downloadQueue.get(lockKey) ?? Promise.resolve();
     const myJob = prev
       .catch(() => undefined) // 前一个失败不阻塞下一个接力
@@ -973,10 +975,8 @@ export class SteamCmdManager implements ISteamCmdManager {
       });
     this.downloadQueue.set(lockKey, myJob);
 
-    // 立刻广播「queued」事件让前端感知排队位置
-    const queuePos = (await prev) ? this.queueLength(lockKey) : 1;
-    // queuePos 估算：等前一个完成，自己是第 1 个（pos=1 表示正在跑）；pos>1 表示排在前一个之后
-    // 简单实现：自己进队时是 prev 之后的下一个，pos 至少是 1
+    // 立刻广播「queued」事件让前端感知排队位置——不等前一个任务跑完（否则请求会挂死）
+    const queuePos = hasPrev ? this.queueLength(lockKey) : 1;
     const queueTotal = queuePos;
     this.broadcaster.broadcast({
       type: "steamcmd_progress",
@@ -1211,6 +1211,22 @@ export class SteamCmdManager implements ISteamCmdManager {
       if (fs.statSync(rawTarget).isFile()) targetDir = path.dirname(rawTarget);
     } catch {
       /* 目录尚不存在（重装会 mkdir），保持原值 */
+    }
+
+    // 重装会递归删除目标下的多个目录——拒绝根目录与系统关键目录，防误传把系统删空
+    const resolvedTarget = path.resolve(targetDir);
+    const forbiddenTargets = [
+      path.parse(resolvedTarget).root,
+      "/bin", "/boot", "/dev", "/etc", "/home", "/lib", "/lib64",
+      "/proc", "/root", "/run", "/sbin", "/srv", "/sys", "/usr", "/var",
+      path.resolve(config.installDir),
+    ];
+    if (forbiddenTargets.some((f) => resolvedTarget === path.resolve(f))) {
+      throw new AppError(
+        "steamcmd-target-forbidden",
+        "重装目录不能是系统目录或服务端根目录",
+        400,
+      );
     }
 
     // reinstall 与其他 SteamCMD 方法一致加 activeJobs 锁（key=targetDir），

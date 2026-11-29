@@ -39,6 +39,12 @@ export class AuthService implements IAuthService {
       throw new AuthError('invalid_token', 'Refresh token 无效或已过期');
     }
 
+    // 只允许刷新令牌换令牌：新令牌带 refresh 类型标识；旧令牌凭库中已登记的 jti 识别
+    // 访问令牌没有 jti、也不在表内，无法冒充刷新令牌
+    if (!payload.jti || (payload.tokenType && payload.tokenType !== 'refresh')) {
+      throw new AuthError('invalid_token', 'Refresh token 无效或已过期');
+    }
+
     // 检查是否已被撤销
     const revoked = this.db.prepare('SELECT revoked_at FROM refresh_tokens WHERE jti = ?').get(payload.jti) as
       | { revoked_at: string | null }
@@ -54,8 +60,8 @@ export class AuthService implements IAuthService {
     return this.issueTokens(payload.userId, payload.username);
   }
 
-  async logout(refreshJti: string): Promise<void> {
-    this.db.prepare('UPDATE refresh_tokens SET revoked_at = datetime(\'now\') WHERE jti = ?').run(refreshJti);
+  async logout(refreshJti: string, userId: number): Promise<void> {
+    this.db.prepare('UPDATE refresh_tokens SET revoked_at = datetime(\'now\') WHERE jti = ? AND user_id = ?').run(refreshJti, userId);
   }
 
   /**
@@ -86,7 +92,9 @@ export class AuthService implements IAuthService {
 
   validateAccessToken(token: string): JwtPayload | null {
     try {
-      return jwt.verify(token, config.jwtSecret) as JwtPayload;
+      const payload = jwt.verify(token, config.jwtSecret) as JwtPayload;
+      // 只有访问令牌能过鉴权——刷新令牌即使没过期也不能当 Bearer 用
+      return payload.tokenType === 'access' ? payload : null;
     } catch {
       return null;
     }
@@ -96,13 +104,13 @@ export class AuthService implements IAuthService {
     const jti = crypto.randomUUID();
 
     const accessToken = jwt.sign(
-      { userId, username, role: 'admin' as const },
+      { userId, username, role: 'admin' as const, tokenType: 'access' as const },
       config.jwtSecret,
       { expiresIn: '15m', subject: String(userId) }
     );
 
     const refreshToken = jwt.sign(
-      { userId, username, role: 'admin' as const },
+      { userId, username, role: 'admin' as const, tokenType: 'refresh' as const },
       config.jwtSecret,
       { expiresIn: '7d', subject: String(userId), jwtid: jti }
     );

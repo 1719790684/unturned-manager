@@ -295,9 +295,11 @@ export function buildContainer(db: Database.Database): AppContainer {
       Math.max(Math.trunc(msg.delaySeconds) || 0, 0),
       600,
     );
-    // reason 进 PTY 命令行：剥引号/换行防命令拼接断裂（owner-trust 但也防手滑）
+    // reason 进 PTY 命令行：剥掉所有 shell 元字符，避免被 bash 当成命令执行
     const reason =
-      (msg.reason ?? "").replace(/["\r\n]+/g, " ").trim() || "面板请求关服";
+      (msg.reason ?? "")
+        .replace(/["$`\\;|&<>()\r\n]+/g, " ")
+        .trim() || "面板请求关服";
     // SOP 重启流水线：先 Save 刷盘再 Shutdown（与 REST stop 同序）
     ptyManager.write(msg.serverId, "Save\n");
     ptyManager.write(msg.serverId, `Shutdown ${delaySeconds} "${reason}"\n`);

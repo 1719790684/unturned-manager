@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   ModDownloadRequestSchema,
+  ModFileIdParamsSchema,
   type IServerManager,
   type IWorkshopMetadataService,
   type IWorkshopAcfService,
@@ -222,6 +223,7 @@ export function createModsRouter(
   // ── 6. DELETE /:fileId ───────────────────────────────
   router.delete(
     "/mods/:fileId",
+    validate(ModFileIdParamsSchema, 'params'),
     asyncHandler(async (req, res) => {
       const fileId = req.params.fileId as WorkshopFileId;
       const serverId = req.params.id as ServerId;
