@@ -125,19 +125,22 @@ export function ScheduledTaskDialog({ open, serverId, task, onClose, onSaved }: 
         </div>
 
         <div>
-          <label className="block text-sm text-slate-400 mb-1">通知方式</label>
+          <label className="block text-sm text-slate-400 mb-1">执行的动作</label>
           <Controller
             control={control}
             name="shellCommand"
             render={({ field: f }) => (
               <Input
                 {...f}
-                placeholder="游戏内广播: Server restart in 5 min"
+                placeholder="restart / stop / save / backup / broadcast:公告内容"
                 className="h-9 text-sm"
                 aria-invalid={!!errors.shellCommand}
               />
             )}
           />
+          <p className="text-sm text-slate-500 mt-1">
+            可填：restart（重启）、stop（停服）、save（存档）、backup（备份）、broadcast:内容（游戏内公告）
+          </p>
           {errors.shellCommand && <p role="alert" className="text-sm mt-1" style={{ color: '#EF4444' }}>{errors.shellCommand.message}</p>}
         </div>
 

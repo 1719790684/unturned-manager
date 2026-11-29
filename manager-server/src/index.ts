@@ -39,6 +39,7 @@ import { createMetricsRouter } from "./routes/metrics.js";
 import { createIncidentsRouter } from "./routes/incidents.js";
 import { createPlayersRouter } from "./routes/players.js";
 import { createBackupRouter } from "./routes/backup.js";
+import { createScheduledTasksRouter } from "./routes/scheduledTasks.js";
 import { createSystemRouter, createSystemDiagnosticsRouter } from "./routes/system.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { noCache } from "./middleware/noCache.js";
@@ -59,6 +60,7 @@ await container.sessionManager.initialize();
 
 // 启动系统指标采集器（Dashboard 资源图后端支撑）——5s 间隔采样 CPU + 内存
 container.metricsService.start();
+container.scheduledTaskService.start();
 
 // ─── LogStreamer 接线 ───────────────────────────────
 for (const serverId of container.serverManager.listServersSync()) {
@@ -168,6 +170,8 @@ app.use(
 app.use("/api/servers/:id/players", createPlayersRouter(container.playerService));
 // 存档备份与回滚——按 ServerID 嵌套路由
 app.use("/api/servers/:id/backups", createBackupRouter(container.backupService));
+// 定时任务——按 ServerID 嵌套路由
+app.use("/api/servers/:id/scheduled-tasks", createScheduledTasksRouter(container.scheduledTaskService));
 
 // WebSocket
 wsBroadcaster.init(
@@ -233,6 +237,7 @@ async function gracefulShutdown(signal: string): Promise<void> {
     await container.ptyManager.destroy(); //
 
     // 优雅关闭指标采集器——停止定时器
+    container.scheduledTaskService.destroy();
     container.metricsService.stop(); 
 
     server.close();

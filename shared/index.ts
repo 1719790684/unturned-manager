@@ -44,6 +44,11 @@ export type {
   BackupActionResult,
 } from "./contracts/backup.js";
 export type {
+  IScheduledTaskService,
+  ScheduledTask,
+  ScheduledTaskInput,
+} from "./contracts/scheduledTasks.js";
+export type {
   IPlayerService,
   PlayerInfo,
   PlayersResponse,
