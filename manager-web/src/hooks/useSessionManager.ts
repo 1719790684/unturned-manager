@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { errorMessage } from "../lib/utils.js";
 import { apiClient } from "../api/client.js";
 import type { ServerId } from "@unturned-manager/shared";
 
@@ -56,7 +57,7 @@ export function useSessionManager(): {
       setSaved(data.data.saved);
       setError(null);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "获取历史控制台列表失败";
+      const msg = errorMessage(err, "获取历史控制台列表失败");
       setError(msg);
     } finally {
       setLoading(false);

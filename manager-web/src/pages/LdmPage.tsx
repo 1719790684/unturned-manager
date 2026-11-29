@@ -25,30 +25,16 @@ import { ConfirmDialog } from "../components/shared/ConfirmDialog.js";
 import { NoInstanceGuide } from "../components/shared/NoInstanceGuide.js";
 import { SearchInput } from "../components/shared/SearchInput.js";
 import { LdmStatusCard } from "../components/ldm/LdmStatusCard.js";
-import type { PluginRuntimeStatus } from "@unturned-manager/shared";
+import type {
+  PluginRuntimeStatus,
+  InstalledPlugin,
+  InstalledPluginsResponse,
+} from "@unturned-manager/shared";
 import { OnboardingSopCard } from "../components/ldm/OnboardingSopCard.js";
 import { FrameworkConfigTab } from "../components/ldm/FrameworkConfigTab.js";
 import { PermissionsTab } from "../components/ldm/PermissionsTab.js";
 import { formatSize, formatDate, errorMessage } from "../lib/utils.js";
 import { useRequireServer } from "../hooks/useRequireServer.js";
-
-// ─── 类型 ────────────────────────────────────────────────
-
-interface InstalledPlugin {
-  name: string;
-  version: string | null;
-  sizeBytes: number;
-  hasConfig: boolean;
-  modifiedAtIso: string;
-  runtimeStatus: "loaded" | "unloaded" | "failure" | "cancelled" | "unknown";
-}
-
-interface InstalledPluginsResponse {
-  serverId: string;
-  plugins: InstalledPlugin[];
-  ldmNotDetected: boolean;
-  detectedAtIso: string;
-}
 
 // ─── 组件 ────────────────────────────────────────────────
 

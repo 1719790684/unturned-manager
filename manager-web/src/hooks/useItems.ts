@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { errorMessage } from "../lib/utils.js";
 import { fetchItems } from "../api/items.js";
 import type { ItemRecord } from "@unturned-manager/shared";
 
@@ -33,7 +34,7 @@ export function useItems(): UseItemsReturn {
       setItems(list);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取物品清单失败");
+      setError(errorMessage(err, "获取物品清单失败"));
     } finally {
       setLoading(false);
     }

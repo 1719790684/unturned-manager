@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { errorMessage } from "../lib/utils.js";
 import { apiClient } from "../api/client.js";
 import { useWebSocket } from "./WebSocketContext.js";
 
@@ -95,7 +96,7 @@ export function ServersProvider({ children }: { children: ReactNode }) {
       setServers(data.data);
       setError(null);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "获取服务器列表失败";
+      const msg = errorMessage(err, "获取服务器列表失败");
       setError(msg);
     } finally {
       setLoading(false);

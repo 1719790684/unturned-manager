@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { errorMessage } from "../lib/utils.js";
 import { apiClient } from "../api/client.js";
 import type {
   PlayerAction,
@@ -62,7 +63,7 @@ export function usePlayers(serverId: string): UsePlayersReturn {
       setData(body.data);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取玩家列表失败");
+      setError(errorMessage(err, "获取玩家列表失败"));
     } finally {
       setLoading(false);
     }
@@ -100,7 +101,7 @@ export function usePlayers(serverId: string): UsePlayersReturn {
         const msg =
           (err as { response?: { data?: { error?: { message?: string } } } })
             ?.response?.data?.error?.message ??
-          (err instanceof Error ? err.message : "操作失败");
+          (errorMessage(err, "操作失败"));
         throw new Error(msg);
       } finally {
         setActing(false);

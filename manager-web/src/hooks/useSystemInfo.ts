@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { errorMessage } from "../lib/utils.js";
 import { apiClient } from "../api/client.js";
 import type { SystemInfo } from "@unturned-manager/shared";
 
@@ -38,7 +39,7 @@ export function useSystemInfo(serverId?: string): UseSystemInfoReturn {
       setError(null);
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "获取主机信息失败";
+        errorMessage(err, "获取主机信息失败");
       setError(msg);
     } finally {
       setLoading(false);

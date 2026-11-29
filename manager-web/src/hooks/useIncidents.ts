@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { errorMessage } from "../lib/utils.js";
 import { apiClient } from "../api/client.js";
 import { useWebSocket } from "../contexts/WebSocketContext.js";
 
@@ -82,7 +83,7 @@ export function useIncidents(serverId: string): UseIncidentsReturn {
       setError(null);
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "加载事件流失败";
+        errorMessage(err, "加载事件流失败");
       setError(msg);
     } finally {
       setLoading(false);

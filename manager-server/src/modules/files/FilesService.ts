@@ -61,18 +61,19 @@ export class FilesService implements IFilesService {
     }
 
     const installDir = resolveInstallDir();
-    const baseDir = path.resolve(installDir, 'Servers', serverId) + path.sep;
-    const absPath = path.resolve(installDir, 'Servers', serverId, relativePath);
+    const baseDirPath = path.resolve(installDir, 'Servers', serverId);
+    const baseDir = baseDirPath + path.sep;
+    const absPath = path.resolve(baseDirPath, relativePath);
 
-    // 前缀校验（带分隔符——避免 /Servers/foo2 绕过 /Servers/foo）
-    if (!absPath.startsWith(baseDir)) {
+    // 前缀校验（带分隔符——避免 /Servers/foo2 绕过 /Servers/foo；允许路径就是实例根目录）
+    if (absPath !== baseDirPath && !absPath.startsWith(baseDir)) {
       throw new AppError('path_forbidden', '路径越界', 403);
     }
 
     // realpath 解析（文件不存在时跳过——用于 write/create 操作）
     try {
       const real = await fs.realpath(absPath);
-      if (!real.startsWith(baseDir)) {
+      if (real !== baseDirPath && !real.startsWith(baseDir)) {
         throw new AppError('path_forbidden', '符号链接越界', 403);
       }
       return real;

@@ -152,7 +152,14 @@ export function stateColor(state: string): string {
 
 /** 统一错误消息提取 */
 export function errorMessage(err: unknown, fallback = "操作失败"): string {
-  return err instanceof Error ? err.message : fallback;
+  // 后端统一错误体是 { error: { code, message } }——优先取中文文案，
+  // 其次取 Error.message，最后兜底（axios 的 message 是英文状态码，对用户没意义）
+  const body = (err as {
+    response?: { data?: { error?: { message?: string }; message?: string } };
+  })?.response?.data;
+  const apiMessage = body?.error?.message ?? body?.message;
+  if (typeof apiMessage === "string" && apiMessage.trim()) return apiMessage;
+  return err instanceof Error && err.message.trim() ? err.message : fallback;
 }
 
 /**

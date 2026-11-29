@@ -585,7 +585,6 @@ function MI({ icon, label, danger, onClick }: { icon: React.ReactNode; label: st
   return <button onClick={onClick} className="w-full text-left px-3 py-1.5 text-xs hover:bg-slate-700 flex items-center gap-2 transition-colors"
     style={{ color: danger ? '#EF4444' : '#94A3B8' }}>{icon}{label}</button>;
 }
-function MD() { return <div className="mx-2 my-1 border-t border-slate-700" />; }
 function DO({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={onClose}>{children}</div>;
 }

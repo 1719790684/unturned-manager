@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { errorMessage } from "../lib/utils.js";
 import { apiClient } from "../api/client.js";
 
 /** 单个采样点 */
@@ -68,7 +69,7 @@ export function useMetrics(serverId: string): UseMetricsReturn {
       setError(null);
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "获取系统资源失败";
+        errorMessage(err, "获取系统资源失败");
       setError(msg);
     } finally {
       setLoading(false);
