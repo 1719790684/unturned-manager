@@ -48,16 +48,15 @@ export function Card({
       data-hover={hover}
       data-animation={animation}
       className={cn(
-        'p-4 rounded-lg h-full',
+        'panel-card p-4 rounded-lg h-full',
         hoverClass,
         animationClass,
         className,
       )}
-      style={{ backgroundColor: '#1E293B', border: '1px solid #334059' }}
     >
       {(Icon || title) && (
         <div className="flex items-center gap-2 mb-3">
-          {Icon && <Icon size={16} style={{ color: '#22C55E' }} />}
+          {Icon && <Icon size={16} className="panel-card-icon" />}
           {title && <h3 className="text-sm font-medium text-slate-100">{title}</h3>}
         </div>
       )}

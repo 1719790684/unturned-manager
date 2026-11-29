@@ -13,9 +13,11 @@ import {
   LogOut,
   Archive,
   ScrollText,
+  Palette,
 } from "lucide-react";
 import { ServerSelector } from "./ServerSelector.js";
 import { useOptionalAuth } from "../../contexts/AuthContext.js";
+import { useOptionalTheme } from "../../contexts/ThemeContext.js";
 import { toast } from "sonner";
 
 interface NavItem {
@@ -50,6 +52,7 @@ interface SidebarProps {
  * indicatorStyle 控制指示器形态，系统减弱动效偏好开启时退化为无动画。
  */
 export function Sidebar({ indicatorStyle = "left-bar" }: SidebarProps = {}) {
+  const { theme, setTheme } = useOptionalTheme();
   const auth = useOptionalAuth();
   const handleLogout = () => {
     if (!auth) return;
@@ -60,8 +63,7 @@ export function Sidebar({ indicatorStyle = "left-bar" }: SidebarProps = {}) {
     <aside
       data-testid="sidebar"
       data-indicator-style={indicatorStyle}
-      className="flex h-screen w-[260px] shrink-0 flex-col select-none"
-      style={{ backgroundColor: "#020617" }}
+      className="panel-sidebar flex h-screen w-[260px] shrink-0 flex-col select-none"
     >
       {/* ── Logo ── */}
       <div className="px-6 pt-5">
@@ -86,12 +88,12 @@ export function Sidebar({ indicatorStyle = "left-bar" }: SidebarProps = {}) {
               }`
             }
             style={({ isActive }) => ({
-              color: isActive ? "#22C55E" : "#94A3B8",
+              color: isActive ? "var(--panel-nav-active)" : "var(--panel-nav-idle)",
               backgroundColor:
                 isActive && indicatorStyle === "background"
-                  ? "rgba(34,197,94,0.12)"
+                  ? "var(--panel-nav-active-bg)"
                   : isActive && indicatorStyle === "pill"
-                    ? "rgba(34,197,94,0.18)"
+                    ? "var(--panel-nav-pill-bg)"
                     : "transparent",
               borderRadius:
                 isActive && indicatorStyle === "pill" ? "9999px" : undefined,
@@ -105,7 +107,7 @@ export function Sidebar({ indicatorStyle = "left-bar" }: SidebarProps = {}) {
                   <motion.span
                     layoutId="sidebar-active-bar"
                     data-testid="sidebar-active-bar"
-                    className="absolute left-0 top-1/2 -translate-y-1/2 h-[22px] w-[3px] bg-emerald-500"
+                    className="absolute left-0 top-1/2 -translate-y-1/2 h-[22px] w-[3px] panel-nav-active-bar"
                     transition={{ type: "spring", stiffness: 400, damping: 35 }}
                     aria-hidden="true"
                   />
@@ -115,7 +117,7 @@ export function Sidebar({ indicatorStyle = "left-bar" }: SidebarProps = {}) {
                     layoutId="sidebar-active-pill"
                     data-testid="sidebar-active-pill"
                     className="absolute inset-0 rounded-full"
-                    style={{ backgroundColor: "rgba(34,197,94,0.18)" }}
+                    style={{ backgroundColor: "var(--panel-nav-pill-bg)" }}
                     transition={{ type: "spring", stiffness: 400, damping: 35 }}
                     aria-hidden="true"
                   />
@@ -131,13 +133,23 @@ export function Sidebar({ indicatorStyle = "left-bar" }: SidebarProps = {}) {
       {/* ── Divider ── */}
       <div
         className="mx-6 h-px shrink-0 mt-[20px] mb-[19px]"
-        style={{ backgroundColor: "#1E293B" }}
+        style={{ backgroundColor: "var(--panel-divider)" }}
       />
 
       {/* ── User ── */}
       <div className="flex items-center gap-2 px-6 h-[40px] shrink-0 text-sm font-normal text-slate-400">
         <User size={16} className="shrink-0" />
         <span>管理员</span>
+        <button
+          type="button"
+          onClick={() => setTheme(theme === "game" ? "classic" : "game")}
+          data-testid="sidebar-theme-toggle"
+          aria-label="切换主题"
+          title={theme === "game" ? "切换到经典深色" : "切换到游戏面板风格"}
+          className="ml-auto p-1 rounded hover:text-slate-200 hover:bg-slate-800"
+        >
+          <Palette size={15} />
+        </button>
         <button
           type="button"
           onClick={handleLogout}

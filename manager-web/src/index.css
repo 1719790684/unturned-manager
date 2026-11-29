@@ -138,3 +138,161 @@ input:-webkit-autofill:active {
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* ══════════════════════════════════════════════════════════════
+ * 主题变量——经典深色（默认）与游戏面板（玻璃拟态）
+ * 组件通过 var(--panel-*) 读取，切换 html[data-theme] 即换肤。
+ * ══════════════════════════════════════════════════════════════ */
+:root,
+html[data-theme='classic'] {
+  --panel-app-bg: #0f172a;
+  --panel-app-bg-image: none;
+  --panel-sidebar-bg: #020617;
+  --panel-card-bg: #1e293b;
+  --panel-card-border: #334059;
+  --panel-card-icon: #22c55e;
+  --panel-divider: #1e293b;
+  --panel-nav-active: #22c55e;
+  --panel-nav-idle: #94a3b8;
+  --panel-nav-active-bg: rgba(34, 197, 94, 0.12);
+  --panel-nav-pill-bg: rgba(34, 197, 94, 0.18);
+  --panel-nav-bar-bg: #22c55e;
+  --panel-banner-bg: none;
+  --panel-banner-text: #fbbf24;
+  --panel-btn-start: #22c55e;
+  --panel-btn-stop: #ef4444;
+  --panel-btn-restart: #3b82f6;
+  --panel-btn-save: #f59e0b;
+}
+
+/* 游戏面板风格——深蓝夜空渐变背景 + 玻璃卡片 + 彩色渐变按钮。
+ * 配色为本项目原创，仅借鉴参考面板的视觉气质，不复制其素材。 */
+html[data-theme='game'] {
+  --panel-app-bg: #0b1020;
+  --panel-app-bg-image:
+    radial-gradient(ellipse 80% 55% at 50% -10%, rgba(99, 102, 241, 0.35), transparent 65%),
+    radial-gradient(ellipse 60% 50% at 100% 0%, rgba(236, 72, 153, 0.18), transparent 60%),
+    linear-gradient(160deg, #141b34 0%, #0b1020 45%, #0a0e1a 100%);
+  --panel-sidebar-bg: rgba(9, 14, 30, 0.86);
+  --panel-card-bg: rgba(23, 31, 56, 0.82);
+  --panel-card-border: rgba(129, 140, 248, 0.28);
+  --panel-card-icon: #facc15;
+  --panel-divider: rgba(129, 140, 248, 0.22);
+  --panel-nav-active: #fde047;
+  --panel-nav-idle: #a5b4d0;
+  --panel-nav-active-bg: linear-gradient(90deg, rgba(234, 179, 8, 0.28), rgba(234, 179, 8, 0.05));
+  --panel-nav-pill-bg: rgba(234, 179, 8, 0.22);
+  --panel-nav-bar-bg: #facc15;
+  --panel-banner-bg: linear-gradient(100deg, rgba(120, 53, 15, 0.85), rgba(30, 27, 75, 0.7));
+  --panel-banner-text: #fde047;
+  --panel-btn-start: #22c55e;
+  --panel-btn-stop: #ef4444;
+  --panel-btn-restart: #3b82f6;
+  --panel-btn-save: #f59e0b;
+}
+
+/* 应用背景 */
+html[data-theme='game'] body {
+  background-color: var(--panel-app-bg);
+  background-image: var(--panel-app-bg-image);
+  background-attachment: fixed;
+}
+
+/* 侧栏：玻璃感 + 金色标题 */
+.panel-sidebar {
+  background-color: var(--panel-sidebar-bg);
+}
+html[data-theme='game'] .panel-sidebar {
+  backdrop-filter: blur(14px);
+  border-right: 1px solid var(--panel-divider);
+  box-shadow: 6px 0 24px rgba(0, 0, 0, 0.35);
+}
+html[data-theme='game'] .panel-sidebar > div:first-child span {
+  background: linear-gradient(90deg, #fde047, #fb923c);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+/* 卡片：经典模式保持原样，游戏模式玻璃化 */
+.panel-card {
+  background-color: var(--panel-card-bg);
+  border: 1px solid var(--panel-card-border);
+}
+.panel-card-icon { color: var(--panel-card-icon); }
+html[data-theme='game'] .panel-card {
+  backdrop-filter: blur(10px);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* 四个主操作按钮的游戏风格渐变（通过专属 class 精准命中，不影响其它按钮） */
+html[data-theme='game'] .panel-btn-start,
+html[data-theme='game'] .panel-btn-stop,
+html[data-theme='game'] .panel-btn-restart,
+html[data-theme='game'] .panel-btn-save {
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  color: #fff !important;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(0, 0, 0, 0.3);
+  background-image: none;
+}
+html[data-theme='game'] .panel-btn-start {
+  background: linear-gradient(180deg, #4ade80, #16a34a) !important;
+}
+html[data-theme='game'] .panel-btn-stop {
+  background: linear-gradient(180deg, #f87171, #dc2626) !important;
+}
+html[data-theme='game'] .panel-btn-restart {
+  background: linear-gradient(180deg, #60a5fa, #2563eb) !important;
+}
+html[data-theme='game'] .panel-btn-save {
+  background: linear-gradient(180deg, #fbbf24, #d97706) !important;
+}
+html[data-theme='game'] .panel-btn-start:hover { background: linear-gradient(180deg, #86efac, #22c55e) !important; }
+html[data-theme='game'] .panel-btn-stop:hover { background: linear-gradient(180deg, #fca5a5, #ef4444) !important; }
+html[data-theme='game'] .panel-btn-restart:hover { background: linear-gradient(180deg, #93c5fd, #3b82f6) !important; }
+html[data-theme='game'] .panel-btn-save:hover { background: linear-gradient(180deg, #fcd34d, #f59e0b) !important; }
+
+/* 导航激活条 */
+.panel-nav-active-bar { background-color: var(--panel-nav-bar-bg); }
+
+/* 顶部标题栏：游戏模式下加一层暖色渐变横幅 */
+html[data-theme='game'] .panel-banner {
+  background: var(--panel-banner-bg);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+html[data-theme='game'] .panel-banner-title {
+  background: linear-gradient(90deg, #fde047, #fb923c);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 700;
+}
+
+/* 游戏模式下统一冷调玻璃底色——覆盖常见 slate 容器类，
+   让未使用 panel-card 的页面区块也跟随主题（不影响文字对比度）。 */
+html[data-theme='game'] .bg-slate-900,
+html[data-theme='game'] .bg-slate-950 {
+  background-color: rgba(11, 16, 32, 0.78) !important;
+}
+html[data-theme='game'] .bg-slate-800 {
+  background-color: rgba(30, 41, 59, 0.85) !important;
+}
+html[data-theme='game'] .border-slate-700,
+html[data-theme='game'] .border-slate-800 {
+  border-color: rgba(129, 140, 248, 0.24) !important;
+}
+/* 强调色从绿色转为金色，呼应游戏面板的暖色标题 */
+html[data-theme='game'] .text-emerald-500,
+html[data-theme='game'] .text-emerald-400 {
+  color: #facc15 !important;
+}
+html[data-theme='game'] .bg-emerald-500 {
+  background-color: #16a34a !important;
+}

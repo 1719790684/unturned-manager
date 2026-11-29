@@ -123,12 +123,9 @@ export function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       {/* ── 页面标题 + 状态徽章 + 跳转入口 ── */}
-      <div className="flex items-center justify-between">
+      <div className="panel-banner flex items-center justify-between px-4 py-3">
         <div>
-          <h1
-            className="text-2xl font-semibold m-0"
-            style={{ color: "#F1F5FB" }}
-          >
+          <h1 className="panel-banner-title text-2xl font-semibold m-0">
             {server.name || "仪表盘"}
           </h1>
           <div className="flex items-center gap-2 mt-1">

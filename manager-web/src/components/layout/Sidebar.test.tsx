@@ -75,9 +75,10 @@ describe("Sidebar — 选中条与路由高亮", () => {
   it("选中项文字色为 emerald、未选中为 slate", () => {
     renderSidebar("/");
     const dashLink = screen.getByRole("link", { name: /仪表盘/ });
-    expect(dashLink.style.color).toBe("rgb(34, 197, 94)");
+    // 主题化后颜色走 CSS 变量——jsdom 不解析 var()，断言变量引用本身
+    expect(dashLink.style.color).toContain("--panel-nav-active");
     const consoleLink = screen.getByRole("link", { name: /控制台/ });
-    expect(consoleLink.style.color).toBe("rgb(148, 163, 184)");
+    expect(consoleLink.style.color).toContain("--panel-nav-idle");
   });
 });
 describe("Sidebar — indicatorStyle 参数化", () => {

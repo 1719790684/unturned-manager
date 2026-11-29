@@ -9,6 +9,7 @@ import { PasswordInput } from '../components/shared/PasswordInput.js';
 import { Card } from '../components/shared/Card.js';
 import { StaggerContainer } from '../components/shared/StaggerContainer.js';
 import { apiClient } from '../api/client.js';
+import { useTheme, THEMES } from '../contexts/ThemeContext.js';
 
 /**
  * Settings 页面——Figma 23:19917 🎨 System Settings。
@@ -16,6 +17,7 @@ import { apiClient } from '../api/client.js';
  * 4 张设置卡片：账户安全 / 安全配置 / 网页设置 / 面板日志。
  */
 export function SettingsPage() {
+  const { theme, setTheme } = useTheme();
   const [passwordForm, setPasswordForm] = useState({ current: '', newPass: '', confirm: '' });
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -179,9 +181,28 @@ export function SettingsPage() {
         {/* 网页设置 */}
         <Card icon={Globe} title="网页设置">
           <div className="space-y-2 text-sm" style={{ color: '#94A3B8' }}>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-2">
               <span>主题</span>
-              <span style={{ color: '#64748B' }}>深色（固定）</span>
+              <div className="flex gap-2 flex-wrap">
+                {THEMES.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTheme(t.id)}
+                    data-testid={`theme-option-${t.id}`}
+                    aria-pressed={theme === t.id}
+                    className="px-3 py-2 rounded-md border text-left transition-colors"
+                    style={{
+                      borderColor: theme === t.id ? '#22C55E' : '#334059',
+                      backgroundColor: theme === t.id ? 'rgba(34,197,94,0.12)' : 'transparent',
+                      color: theme === t.id ? '#4ADE80' : '#94A3B8',
+                    }}
+                  >
+                    <span className="block font-medium">{t.name}</span>
+                    <span className="block text-xs" style={{ color: '#64748B' }}>{t.description}</span>
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="flex items-center justify-between">
               <span>语言</span>

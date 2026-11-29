@@ -1,0 +1,30 @@
+[Unit]
+Description=Unturned 服务器管理面板（直接部署）
+Documentation=https://github.com/1719790684/unturned-manager
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__RUN_USER__
+Group=__RUN_USER__
+WorkingDirectory=__INSTALL_BASE__
+EnvironmentFile=__INSTALL_BASE__/.env
+
+# 面板通过持久终端管理游戏服务端，需要 spawn 子进程与写入游戏目录。
+# 只保留 PrivateTmp——ProtectKernelModules 等加固项会隐式启用 no_new_privs，
+# 导致面板内需要提权的端口放行操作失败。
+PrivateTmp=true
+
+ExecStart=/usr/bin/node --import tsx manager-server/src/index.ts
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+# 日志交给 journald，限制单条与总量
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=unturned-manager
+
+[Install]
+WantedBy=multi-user.target

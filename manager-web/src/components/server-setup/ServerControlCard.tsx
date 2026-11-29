@@ -217,7 +217,7 @@ export function ServerControlCard({
             animation="glow-pulse"
             onClick={handleStart}
             disabled={pending || isRunning}
-            className="h-9 text-sm gap-1"
+            className="panel-btn-start h-9 text-sm gap-1"
           >
             {pending && !isRunning ? (
               <Loader2 size={12} className="animate-spin" />
@@ -231,7 +231,7 @@ export function ServerControlCard({
             size="sm"
             onClick={() => setStopConfirmOpen(true)}
             disabled={pending || !isRunning}
-            className="h-9 text-sm gap-1"
+            className="panel-btn-stop h-9 text-sm gap-1"
           >
             <Square size={12} /> 停止
           </Button>
@@ -240,7 +240,7 @@ export function ServerControlCard({
             size="sm"
             onClick={() => setRestartConfirmOpen(true)}
             disabled={pending || !isRunning}
-            className="h-9 text-sm gap-1"
+            className="panel-btn-restart h-9 text-sm gap-1"
           >
             <RefreshCw size={12} /> 重启
           </Button>
@@ -249,7 +249,7 @@ export function ServerControlCard({
             size="sm"
             onClick={handleSaveCommands}
             disabled={!dirty || isRunning}
-            className="h-9 text-sm gap-1"
+            className="panel-btn-save h-9 text-sm gap-1"
           >
             <Save size={12} /> 保存
           </Button>
