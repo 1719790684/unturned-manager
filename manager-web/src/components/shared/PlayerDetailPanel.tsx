@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Activity, MapPin, Backpack, Home, Clock, ChevronDown, ChevronUp } from 'lucide-react';
 import type { PlayerDetail } from '@unturned-manager/shared';
-import { findItem } from '../../data/itemCatalog.js';
+import { findItem } from '../../catalog/itemCatalog.js';
 
 interface PlayerDetailPanelProps {
   detail: PlayerDetail;

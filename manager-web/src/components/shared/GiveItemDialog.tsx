@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Boxes, Search } from 'lucide-react';
 import { DialogShell } from './DialogShell.js';
 import { Button } from '../ui/button.js';
-import { ITEM_CATEGORIES, ITEM_CATALOG, type ItemCategory } from '../../data/itemCatalog.js';
+import { ITEM_CATEGORIES, ITEM_CATALOG, type ItemCategory } from '../../catalog/itemCatalog.js';
 
 interface GiveItemDialogProps {
   open: boolean;
