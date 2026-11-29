@@ -150,6 +150,32 @@ describe("PlayerService 管理命令", () => {
     );
   });
 
+  it("发放物资命令包含物品编号与数量", async () => {
+    const { service, pty } = makeDeps();
+    const result = await service.act("S1" as never, {
+      steamId: "76561198296194775",
+      action: "giveItem",
+      itemId: 22,
+      amount: 5,
+    });
+    expect(result.ok).toBe(true);
+    expect(pty.write).toHaveBeenCalledWith(
+      "S1",
+      "give 76561198296194775 22 5\n",
+    );
+  });
+
+  it("物资编号非法时拒绝", async () => {
+    const { service } = makeDeps();
+    await expect(
+      service.act("S1" as never, {
+        steamId: "76561198296194775",
+        action: "giveItem",
+        itemId: -1,
+      }),
+    ).rejects.toMatchObject({ code: "invalid-item-id" });
+  });
+
   it("服务端未运行时拒绝操作", async () => {
     const { service, serverManager } = makeDeps();
     serverManager.getState.mockReturnValue("STOPPED");

@@ -159,6 +159,17 @@ export class PlayerService implements IPlayerService {
         command = `unban ${steamId}`;
         message = "已下发解除封禁命令";
         break;
+      case "giveItem": {
+        const itemId = request.itemId;
+        const amount = request.amount ?? 1;
+        if (!itemId || !Number.isInteger(itemId) || itemId < 1 || itemId > 65535) {
+          throw new AppError("invalid-item-id", "物资 ID 不正确", 400);
+        }
+        // 只接受纯数字，避免命令注入
+        command = `give ${steamId} ${itemId} ${amount}`;
+        message = `已下发发放物资命令（编号 ${itemId} × ${amount}）`;
+        break;
+      }
       default:
         throw new AppError("unsupported-action", "不支持的操作", 400);
     }

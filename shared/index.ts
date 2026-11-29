@@ -62,6 +62,16 @@ export type {
   PlayerActionRequest,
   PlayerActionResult,
 } from "./contracts/players.js";
+export type {
+  IPlayerDetailsService,
+  PlayerDetail,
+  PlayerDetailsResponse,
+  PlayerVitals,
+  InventoryEntry,
+  PlayerPosition,
+  PlayerTerritory,
+} from "./contracts/playerDetails.js";
+export type { AuthSessionInfo, IAuthSessionService } from "./contracts/authSessions.js";
 export type { IFileLockProvider } from "./contracts/filelock.js";
 export type {
   ISteamCmdManager,

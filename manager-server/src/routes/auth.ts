@@ -4,6 +4,7 @@ import type { IAuthService } from '@unturned-manager/shared';
 import { validate } from '../middleware/validate.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authenticateToken } from '../middleware/auth.js';
+import { LoginLimiter } from '../modules/auth/LoginLimiter.js';
 
 const LoginSchema = z.object({
   username: z.string().min(1, '用户名不能为空'),
@@ -29,14 +30,24 @@ const ChangePasswordSchema = z.object({
 
 export function createAuthRouter(authService: IAuthService): Router {
   const router = Router();
+  const loginLimiter = new LoginLimiter();
 
   router.post(
     '/login',
     validate(LoginSchema),
     asyncHandler(async (req, res) => {
       const { username, password } = req.body as { username: string; password: string };
-      const tokens = await authService.login(username, password);
-      res.json({ data: tokens });
+      // 按来源 IP 限流——连续失败达到阈值后临时锁定
+      const clientKey = req.ip || req.socket.remoteAddress || 'unknown';
+      loginLimiter.check(clientKey);
+      try {
+        const tokens = await authService.login(username, password);
+        loginLimiter.clear(clientKey);
+        res.json({ data: tokens });
+      } catch (err) {
+        loginLimiter.recordFailure(clientKey);
+        throw err;
+      }
     }),
   );
 

@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./contexts/AuthContext.js";
 import { WebSocketProvider } from "./contexts/WebSocketContext.js";
 import { CurrentServerProvider } from "./contexts/CurrentServerContext.js";
@@ -67,6 +67,7 @@ function AppLayout() {
  */
 function AppLayoutContent() {
   const { loading: serversLoading } = useServers();
+  const location = useLocation();
 
   if (serversLoading) {
     return <AppLoadingScreen text="加载服务器列表..." />;
@@ -76,7 +77,7 @@ function AppLayoutContent() {
     <div className="flex h-screen bg-slate-900">
         <Sidebar />
         <main className="flex-1 overflow-auto">
-          <div className="h-full px-6 py-6">
+          <div key={location.pathname} className="panel-enter h-full px-6 py-6">
             <Routes>
               <Route path="/" element={<DashboardPage />} />
               <Route path="/login" element={<Navigate to="/" replace />} />

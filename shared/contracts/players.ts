@@ -39,7 +39,8 @@ export type PlayerAction =
   | "unadmin"
   | "kick"
   | "ban"
-  | "unban";
+  | "unban"
+  | "giveItem";
 
 /** 玩家操作请求 */
 export interface PlayerActionRequest {
@@ -51,6 +52,10 @@ export interface PlayerActionRequest {
   reason?: string;
   /** 封禁时长（分钟，0 = 永久；仅 ban 使用） */
   durationMinutes?: number;
+  /** 发放物资的 ID（仅 giveItem 使用） */
+  itemId?: number;
+  /** 发放数量（仅 giveItem 使用，1–200） */
+  amount?: number;
 }
 
 /** 玩家操作结果 */

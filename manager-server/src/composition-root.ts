@@ -26,6 +26,8 @@ import {
   type IIncidentsService,
   type ISystemInfoService,
   type IPlayerService,
+  type IPlayerDetailsService,
+  type IAuthSessionService,
   type IBackupService,
   type IScheduledTaskService,
   type ILogCenterService,
@@ -63,6 +65,8 @@ import { MetricsService } from "./modules/metrics/MetricsService.js";
 import { IncidentsService } from "./modules/incidents/IncidentsService.js";
 import { SystemInfoService } from "./modules/system/SystemInfoService.js";
 import { PlayerService } from "./modules/players/PlayerService.js";
+import { PlayerDetailsService } from "./modules/players/PlayerDetailsService.js";
+import { AuthSessionService } from "./modules/auth/AuthSessionService.js";
 import { BackupService } from "./modules/backup/BackupService.js";
 import { PortService } from "./modules/server/PortService.js";
 import { ScheduledTaskService } from "./modules/scheduledTasks/ScheduledTaskService.js";
@@ -88,6 +92,8 @@ export interface AppContainer {
   sessionManager: ISessionManager;
   u3dsStatus: IU3dsStatusProvider;
   playerService: IPlayerService;
+  playerDetailsService: IPlayerDetailsService;
+  authSessionService: IAuthSessionService;
   backupService: IBackupService;
   portService: PortService;
   scheduledTaskService: IScheduledTaskService;
@@ -167,6 +173,8 @@ export function buildContainer(db: Database.Database): AppContainer {
 
   // 玩家服务——依赖 serverManager（已在上方赋值）+ ptyManager（下发管理命令）
   const playerService = new PlayerService(ptyManager, serverManager);
+  const playerDetailsService = new PlayerDetailsService();
+  const authSessionService = new AuthSessionService(db);
   const backupService = new BackupService(serverManager);
   const portService = new PortService();
   const scheduledTaskService = new ScheduledTaskService(db, serverManager, ptyManager, backupService);
@@ -351,6 +359,8 @@ export function buildContainer(db: Database.Database): AppContainer {
     sessionManager,
     u3dsStatus,
     playerService,
+    playerDetailsService,
+    authSessionService,
     backupService,
     portService,
     scheduledTaskService,

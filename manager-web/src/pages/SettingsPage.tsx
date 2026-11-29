@@ -12,6 +12,7 @@ import { apiClient } from '../api/client.js';
 import { useTheme, THEMES } from '../contexts/ThemeContext.js';
 import { useNavigate } from 'react-router-dom';
 import { RecoveryCodesCard } from '../components/shared/RecoveryCodesCard.js';
+import { SessionsCard } from '../components/shared/SessionsCard.js';
 import { errorMessage } from '../lib/utils.js';
 
 /**
@@ -20,7 +21,7 @@ import { errorMessage } from '../lib/utils.js';
  * 4 张设置卡片：账户安全 / 安全配置 / 网页设置 / 面板日志。
  */
 export function SettingsPage() {
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, motion, setMotion } = useTheme();
   const navigate = useNavigate();
   const [passwordForm, setPasswordForm] = useState({ current: '', newPass: '', confirm: '' });
   const [saving, setSaving] = useState(false);
@@ -234,9 +235,28 @@ export function SettingsPage() {
                   >
                     <span className="block font-medium">{t.name}</span>
                     <span className="block text-xs" style={{ color: '#64748B' }}>{t.description}</span>
+                    <span className="block text-xs mt-1" style={{ color: theme === t.id ? '#4ADE80' : '#475569' }}>
+                      {t.traits.join(' · ')}
+                    </span>
                   </button>
                 ))}
               </div>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>界面动效</span>
+              <button
+                type="button"
+                onClick={() => setMotion(!motion)}
+                data-testid="motion-toggle"
+                aria-pressed={motion}
+                className="px-3 py-1 rounded border text-xs"
+                style={{
+                  borderColor: motion ? '#22C55E' : '#334059',
+                  color: motion ? '#4ADE80' : '#94A3B8',
+                }}
+              >
+                {motion ? '已开启' : '已关闭'}
+              </button>
             </div>
             <div className="flex items-center justify-between">
               <span>语言</span>
@@ -275,6 +295,9 @@ export function SettingsPage() {
 
         {/* 恢复码——忘记密码时的自助找回 */}
         <RecoveryCodesCard />
+
+        {/* 登录会话管理 */}
+        <SessionsCard />
 
         {/* Steam WebAPI Key — 模组页面依赖此项 */}
         <Card icon={Wrench} title="Steam WebAPI Key">

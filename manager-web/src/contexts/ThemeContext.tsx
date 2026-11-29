@@ -8,35 +8,81 @@ import {
   type ReactNode,
 } from 'react';
 
-/** 可用主题——classic 为面板原有深色风格，game 为参考游戏面板的玻璃拟态风格 */
-export type ThemeName = 'classic' | 'game';
+/**
+ * 可用主题：
+ * - classic 经典深色——原有工作台风格
+ * - game    游戏面板——玻璃拟态、彩色渐变、大圆角
+ * - compact 紧凑专业——高信息密度、直角边界、高对比（适合长时间运维）
+ */
+export type ThemeName = 'classic' | 'game' | 'compact';
 
-export const THEMES: Array<{ id: ThemeName; name: string; description: string }> = [
-  { id: 'classic', name: '经典深色', description: '简洁清爽的深色工作台' },
-  { id: 'game', name: '游戏面板', description: '玻璃拟态与彩色渐变的游戏风格' },
+export const THEMES: Array<{
+  id: ThemeName;
+  name: string;
+  description: string;
+  traits: string[];
+}> = [
+  {
+    id: 'classic',
+    name: '经典深色',
+    description: '熟悉的工作台布局，颜色柔和',
+    traits: ['标准间距', '柔和卡片', '绿色强调'],
+  },
+  {
+    id: 'game',
+    name: '游戏面板',
+    description: '玻璃拟态与彩色渐变的游戏风格',
+    traits: ['大圆角', '毛玻璃', '金色强调', '四色按钮'],
+  },
+  {
+    id: 'compact',
+    name: '紧凑专业',
+    description: '高信息密度、直角边界、高对比',
+    traits: ['紧凑间距', '直角卡片', '青色强调', '等宽数字'],
+  },
 ];
 
 const STORAGE_KEY = 'unturned-manager-theme';
+const MOTION_KEY = 'unturned-manager-motion';
 
 interface ThemeContextValue {
   theme: ThemeName;
   setTheme: (theme: ThemeName) => void;
+  /** 是否启用界面动效（关闭后所有过渡/加载动画即时完成） */
+  motion: boolean;
+  setMotion: (enabled: boolean) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+function isThemeName(value: string | null): value is ThemeName {
+  return value === 'classic' || value === 'game' || value === 'compact';
+}
+
 function readInitialTheme(): ThemeName {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return saved === 'game' ? 'game' : 'classic';
+    return isThemeName(saved) ? saved : 'classic';
   } catch {
     return 'classic';
   }
 }
 
-/** 主题 Provider——把选择写到 html[data-theme]，CSS 变量据此切换；选择持久化到 localStorage。 */
+function readInitialMotion(): boolean {
+  try {
+    const saved = localStorage.getItem(MOTION_KEY);
+    if (saved === 'off') return false;
+    if (saved === 'on') return true;
+  } catch {
+    // 隐私模式下 localStorage 不可读，回退到系统偏好
+  }
+  return !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** 主题 Provider——把主题与动效偏好写到 html 属性，CSS 据此切换；持久化到 localStorage。 */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeName>(readInitialTheme);
+  const [motion, setMotionState] = useState<boolean>(readInitialMotion);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -47,11 +93,27 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [theme]);
 
+  useEffect(() => {
+    document.documentElement.dataset.motion = motion ? 'on' : 'off';
+    try {
+      localStorage.setItem(MOTION_KEY, motion ? 'on' : 'off');
+    } catch {
+      // 同上
+    }
+  }, [motion]);
+
   const setTheme = useCallback((next: ThemeName) => {
-    setThemeState(next === 'game' ? 'game' : 'classic');
+    setThemeState(isThemeName(next) ? next : 'classic');
   }, []);
 
-  const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme]);
+  const setMotion = useCallback((enabled: boolean) => {
+    setMotionState(enabled);
+  }, []);
+
+  const value = useMemo(
+    () => ({ theme, setTheme, motion, setMotion }),
+    [theme, setTheme, motion, setMotion],
+  );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
@@ -72,6 +134,10 @@ export function useOptionalTheme(): ThemeContextValue {
     theme: 'classic',
     setTheme: (next) => {
       document.documentElement.dataset.theme = next;
+    },
+    motion: true,
+    setMotion: (enabled) => {
+      document.documentElement.dataset.motion = enabled ? 'on' : 'off';
     },
   };
 }

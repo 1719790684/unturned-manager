@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import {
   Users,
@@ -9,8 +9,9 @@ import {
   RotateCcw,
   AlertCircle,
   RefreshCw,
+  Boxes,
 } from "lucide-react";
-import type { PlayerAction } from "@unturned-manager/shared";
+import type { PlayerAction, PlayerDetailsResponse } from "@unturned-manager/shared";
 import { useRequireServer } from "../hooks/useRequireServer.js";
 import { usePlayers } from "../hooks/usePlayers.js";
 import { PageState } from "../components/shared/PageState.js";
@@ -18,6 +19,9 @@ import { NoInstanceGuide } from "../components/shared/NoInstanceGuide.js";
 import { Button } from "../components/ui/button.js";
 import { ConfirmDialog } from "../components/shared/ConfirmDialog.js";
 import { cn } from "../lib/utils.js";
+import { GiveItemDialog } from "../components/shared/GiveItemDialog.js";
+import { PlayerDetailPanel } from "../components/shared/PlayerDetailPanel.js";
+import { apiClient } from "../api/client.js";
 
 /** 待确认的操作 */
 interface PendingAction {
@@ -47,9 +51,19 @@ function PlayersContent({ serverId }: { serverId: string }) {
   const { data, loading, error, refresh, act, acting } = usePlayers(serverId);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [giveTarget, setGiveTarget] = useState<{ steamId: string; name: string } | null>(null);
+  const [details, setDetails] = useState<PlayerDetailsResponse | null>(null);
 
   const players = data?.players ?? [];
   const isLive = data?.live ?? false;
+
+  // 插件数据可选加载——插件未装时静默降级，不影响基础玩家管理
+  useEffect(() => {
+    if (!isLive) { setDetails(null); return; }
+    void apiClient.get<{ data: PlayerDetailsResponse }>(
+      `/servers/${serverId}/players/details`,
+    ).then((res) => setDetails(res.data.data)).catch(() => setDetails(null));
+  }, [isLive, serverId, data]);
 
   const handleAction = async () => {
     if (!pending) return;
@@ -61,6 +75,18 @@ function PlayersContent({ serverId }: { serverId: string }) {
       toast.success(message);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "操作失败");
+    }
+  };
+
+  const handleGive = async (itemId: number, amount: number) => {
+    if (!giveTarget) return;
+    const target = giveTarget;
+    setGiveTarget(null);
+    try {
+      const message = await act(target.steamId, "giveItem", { itemId, amount });
+      toast.success(message);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "发放失败");
     }
   };
 
@@ -91,6 +117,11 @@ function PlayersContent({ serverId }: { serverId: string }) {
           message: `确定把「${pending.name}」从黑名单移除吗？`,
           label: "解封",
         },
+        giveItem: {
+          title: "发放物资",
+          message: `给「${pending.name}」发放物资`,
+          label: "发放",
+        },
       }[pending.action]
     : null;
 
@@ -109,6 +140,11 @@ function PlayersContent({ serverId }: { serverId: string }) {
           <span className="ml-2 text-sm text-slate-500">
             {isLive ? `在线 ${players.length} 人` : "服务端未运行"}
           </span>
+          {isLive && details && !details.available && (
+            <span className="ml-1 text-xs text-amber-500" title={details.note}>
+              游戏内详情需安装数据插件
+            </span>
+          )}
           <Button
             variant="ghost"
             size="icon-xs"
@@ -176,6 +212,11 @@ function PlayersContent({ serverId }: { serverId: string }) {
                     </div>
                   </div>
 
+                  {details?.available && (() => {
+                    const detail = details.players.find((d) => d.steamId === player.steamId);
+                    return detail ? <PlayerDetailPanel detail={detail} /> : null;
+                  })()}
+
                   {/* 操作按钮 */}
                   <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-700 pt-3">
                     <Button
@@ -236,6 +277,15 @@ function PlayersContent({ serverId }: { serverId: string }) {
                       )}
                       {player.isBanned ? "移出黑名单" : "加入黑名单"}
                     </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={acting}
+                      onClick={() => setGiveTarget({ steamId: player.steamId, name: player.name })}
+                      className="h-7 gap-1 text-xs"
+                    >
+                      <Boxes size={12} /> 发放物资
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -243,6 +293,14 @@ function PlayersContent({ serverId }: { serverId: string }) {
           )}
         </div>
       </div>
+
+      <GiveItemDialog
+        open={giveTarget !== null}
+        playerName={giveTarget?.name ?? ''}
+        busy={acting}
+        onConfirm={(itemId, amount) => void handleGive(itemId, amount)}
+        onCancel={() => setGiveTarget(null)}
+      />
 
       <ConfirmDialog
         open={confirmOpen}

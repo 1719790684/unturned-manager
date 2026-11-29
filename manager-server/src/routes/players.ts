@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import type { IPlayerService, ServerId } from "@unturned-manager/shared";
+import type { IPlayerDetailsService, IPlayerService, ServerId } from "@unturned-manager/shared";
 import { authenticateToken } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
@@ -10,7 +10,7 @@ const ActionSchema = z.object({
   steamId: z
     .string()
     .regex(/^\d{10,20}$/, "玩家标识格式不正确"),
-  action: z.enum(["admin", "unadmin", "kick", "ban", "unban"]),
+  action: z.enum(["admin", "unadmin", "kick", "ban", "unban", "giveItem"]),
   reason: z.string().max(200, "原因不能超过 200 字").optional(),
   durationMinutes: z
     .number()
@@ -18,6 +18,8 @@ const ActionSchema = z.object({
     .min(0, "封禁时长不能为负数")
     .max(525600, "封禁时长不能超过一年")
     .optional(),
+  itemId: z.number().int().min(1).max(65535).optional(),
+  amount: z.number().int().min(1).max(200).optional(),
 });
 
 /**
@@ -26,7 +28,10 @@ const ActionSchema = z.object({
  * GET  /                  玩家列表（在线玩家 + 管理员/黑名单）
  * POST /action            执行管理命令（admin/unadmin/kick/ban/unban）
  */
-export function createPlayersRouter(playerService: IPlayerService): Router {
+export function createPlayersRouter(
+  playerService: IPlayerService,
+  detailsService: IPlayerDetailsService,
+): Router {
   const router = Router({ mergeParams: true });
   router.use(authenticateToken);
 
@@ -35,6 +40,15 @@ export function createPlayersRouter(playerService: IPlayerService): Router {
     asyncHandler(async (req, res) => {
       const serverId = (req.params.id ?? "") as ServerId;
       res.json({ data: await playerService.getPlayers(serverId) });
+    }),
+  );
+
+  // 游戏内玩家详情——由 Rocket 插件生成的快照文件提供
+  router.get(
+    "/details",
+    asyncHandler(async (req, res) => {
+      const serverId = (req.params.id ?? "") as ServerId;
+      res.json({ data: await detailsService.getDetails(serverId) });
     }),
   );
 

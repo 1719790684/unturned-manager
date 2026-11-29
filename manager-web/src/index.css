@@ -191,6 +191,68 @@ html[data-theme='game'] {
   --panel-btn-save: #f59e0b;
 }
 
+/* 紧凑专业风格——高信息密度、直角边界、高对比青色强调。
+ * 不追求装饰，追求单位面积信息量与长时间盯屏的舒适度。 */
+html[data-theme='compact'] {
+  --panel-app-bg: #0a0f14;
+  --panel-app-bg-image: none;
+  --panel-sidebar-bg: #060a0e;
+  --panel-card-bg: #0f181f;
+  --panel-card-border: #1e3440;
+  --panel-card-icon: #22d3ee;
+  --panel-divider: #14232b;
+  --panel-nav-active: #22d3ee;
+  --panel-nav-idle: #7d98a3;
+  --panel-nav-active-bg: rgba(34, 211, 238, 0.14);
+  --panel-nav-pill-bg: rgba(34, 211, 238, 0.18);
+  --panel-nav-bar-bg: #22d3ee;
+  --panel-banner-bg: none;
+  --panel-banner-text: #67e8f9;
+  --panel-btn-start: #22d3ee;
+  --panel-btn-stop: #f87171;
+  --panel-btn-restart: #a78bfa;
+  --panel-btn-save: #fbbf24;
+
+  /* 维度级差异——圆角、间距、边框、阴影、字体 */
+  --panel-radius: 2px;
+  --panel-card-radius: 2px;
+  --panel-card-pad: 0.75rem;
+  --panel-grid-gap: 0.5rem;
+  --panel-border-width: 1px;
+  --panel-card-shadow: none;
+  --panel-card-backdrop: none;
+  --panel-nav-height: 32px;
+  --panel-sidebar-width: 216px;
+  --panel-font-feature: 'tnum';
+}
+
+/* 维度变量默认值（classic / game 在下面各自覆盖） */
+:root,
+html[data-theme='classic'] {
+  --panel-radius: 8px;
+  --panel-card-radius: 8px;
+  --panel-card-pad: 1rem;
+  --panel-grid-gap: 1rem;
+  --panel-border-width: 1px;
+  --panel-card-shadow: none;
+  --panel-card-backdrop: none;
+  --panel-nav-height: 40px;
+  --panel-sidebar-width: 260px;
+  --panel-font-feature: 'normal';
+}
+html[data-theme='game'] {
+  --panel-radius: 14px;
+  --panel-card-radius: 14px;
+  --panel-card-pad: 1.25rem;
+  --panel-grid-gap: 1.25rem;
+  --panel-border-width: 1px;
+  --panel-card-shadow: 0 8px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --panel-card-backdrop: blur(10px);
+  --panel-nav-height: 44px;
+  --panel-sidebar-width: 248px;
+  --panel-font-feature: 'normal';
+}
+
 /* 应用背景 */
 html[data-theme='game'] body {
   background-color: var(--panel-app-bg);
@@ -295,4 +357,183 @@ html[data-theme='game'] .text-emerald-400 {
 }
 html[data-theme='game'] .bg-emerald-500 {
   background-color: #16a34a !important;
+}
+
+/* ══════════════════════════════════════════════════════════════
+ * 维度级主题应用——圆角 / 间距 / 边框 / 字体特性
+ * 让主题差异不止于颜色，而是改变整体信息密度与质感。
+ * ══════════════════════════════════════════════════════════════ */
+.panel-card {
+  border-radius: var(--panel-card-radius);
+  padding: var(--panel-card-pad);
+  box-shadow: var(--panel-card-shadow);
+  backdrop-filter: var(--panel-card-backdrop);
+}
+.panel-sidebar { width: var(--panel-sidebar-width); }
+.panel-sidebar nav a { height: var(--panel-nav-height); }
+html[data-theme='compact'] body {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+/* 紧凑模式下数字、端口、ID 全部等宽对齐，方便逐行比对 */
+html[data-theme='compact'] .font-mono,
+html[data-theme='compact'] .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 紧凑主题——直角边框、青色强调、更细的分隔线 */
+html[data-theme='compact'] .panel-card {
+  border-width: var(--panel-border-width);
+  border-radius: 2px;
+}
+html[data-theme='compact'] .panel-banner {
+  border-left: 3px solid var(--panel-nav-bar-bg);
+  border-radius: 0;
+}
+html[data-theme='compact'] .panel-banner-title {
+  color: var(--panel-banner-text);
+  font-weight: 700;
+}
+html[data-theme='compact'] .panel-sidebar {
+  border-right: 1px solid var(--panel-divider);
+}
+html[data-theme='compact'] .panel-sidebar > div:first-child span {
+  color: var(--panel-nav-active);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+/* 紧凑模式下的四色按钮改为描边风格——降低视觉噪音 */
+html[data-theme='compact'] .panel-btn-start,
+html[data-theme='compact'] .panel-btn-stop,
+html[data-theme='compact'] .panel-btn-restart,
+html[data-theme='compact'] .panel-btn-save {
+  background: transparent !important;
+  border: 1px solid currentColor !important;
+  border-radius: 2px;
+  color: var(--panel-btn-start) !important;
+  font-weight: 600;
+  text-shadow: none;
+  box-shadow: none;
+}
+html[data-theme='compact'] .panel-btn-stop { color: var(--panel-btn-stop) !important; }
+html[data-theme='compact'] .panel-btn-restart { color: var(--panel-btn-restart) !important; }
+html[data-theme='compact'] .panel-btn-save { color: var(--panel-btn-save) !important; }
+html[data-theme='compact'] .panel-btn-start:hover { background: rgba(34, 211, 238, 0.14) !important; }
+html[data-theme='compact'] .panel-btn-stop:hover { background: rgba(248, 113, 113, 0.14) !important; }
+html[data-theme='compact'] .panel-btn-restart:hover { background: rgba(167, 139, 250, 0.14) !important; }
+html[data-theme='compact'] .panel-btn-save:hover { background: rgba(251, 191, 36, 0.14) !important; }
+html[data-theme='compact'] .bg-slate-800 { background-color: #0f181f !important; }
+html[data-theme='compact'] .bg-slate-900,
+html[data-theme='compact'] .bg-slate-950 { background-color: #0a0f14 !important; }
+html[data-theme='compact'] .border-slate-700,
+html[data-theme='compact'] .border-slate-800 { border-color: #1e3440 !important; }
+html[data-theme='compact'] .text-emerald-500,
+html[data-theme='compact'] .text-emerald-400 { color: #22d3ee !important; }
+
+/* ══════════════════════════════════════════════════════════════
+ * 加载与过渡动画
+ * 全部走 CSS 变量时长；data-motion='off' 时统一归零。
+ * ══════════════════════════════════════════════════════════════ */
+:root {
+  --panel-motion-fast: 140ms;
+  --panel-motion-base: 240ms;
+  --panel-motion-slow: 380ms;
+  --panel-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* 骨架屏微光——列表/卡片加载时占位 */
+@keyframes panel-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.panel-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--panel-card-bg) 25%,
+    rgba(148, 163, 184, 0.14) 50%,
+    var(--panel-card-bg) 75%
+  );
+  background-size: 200% 100%;
+  animation: panel-shimmer 1.4s linear infinite;
+  border-radius: var(--panel-card-radius);
+}
+
+/* 环形加载指示器——按钮内 / 局部等待 */
+@keyframes panel-spin {
+  to { transform: rotate(360deg); }
+}
+.panel-spinner {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: panel-spin 0.7s linear infinite;
+}
+
+/* 顶部细进度条——页面级加载/路由切换 */
+@keyframes panel-progress {
+  0% { transform: scaleX(0); opacity: 1; }
+  50% { transform: scaleX(0.7); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+.panel-progress-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  transform-origin: left;
+  background: linear-gradient(90deg, var(--panel-nav-active), transparent);
+  animation: panel-progress 1.1s var(--panel-ease) infinite;
+}
+
+/* 内容淡入上浮——页面/卡片入场 */
+@keyframes panel-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.panel-enter {
+  animation: panel-enter var(--panel-motion-base) var(--panel-ease) both;
+}
+
+/* 状态呼吸——运行中标记 */
+@keyframes panel-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.panel-pulse { animation: panel-pulse 1.8s ease-in-out infinite; }
+
+/* 通用交互过渡——按钮/卡片/输入框 */
+.panel-card,
+.panel-sidebar nav a,
+[data-slot='button'],
+input,
+select,
+textarea {
+  transition: background-color var(--panel-motion-fast) var(--panel-ease),
+    border-color var(--panel-motion-fast) var(--panel-ease),
+    box-shadow var(--panel-motion-base) var(--panel-ease),
+    transform var(--panel-motion-fast) var(--panel-ease),
+    color var(--panel-motion-fast) var(--panel-ease);
+}
+
+/* 动效关闭——系统偏好或用户手动关闭 */
+html[data-motion='off'] *,
+html[data-motion='off'] *::before,
+html[data-motion='off'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-skeleton,
+  .panel-spinner,
+  .panel-progress-bar,
+  .panel-enter,
+  .panel-pulse {
+    animation: none !important;
+  }
 }
