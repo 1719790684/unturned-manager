@@ -1,3 +1,5 @@
+import { useState, useEffect } from "react";
+import { Menu, X } from "lucide-react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./contexts/AuthContext.js";
 import { WebSocketProvider } from "./contexts/WebSocketContext.js";
@@ -69,16 +71,44 @@ function AppLayout() {
 function AppLayoutContent() {
   const { loading: serversLoading } = useServers();
   const location = useLocation();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  // 路由切换后自动收起移动端抽屉，避免遮挡新页面
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname]);
 
   if (serversLoading) {
     return <AppLoadingScreen text="加载服务器列表..." />;
   }
 
   return (
-    <div className="flex h-screen bg-slate-900">
-        <Sidebar />
-        <main className="flex-1 overflow-auto">
-          <div key={location.pathname} className="panel-enter h-full px-6 py-6">
+    <div className="flex h-screen flex-col bg-slate-900">
+        {/* 移动端顶栏——仅窄屏显示，桌面端侧栏常驻 */}
+        <header className="panel-mobile-header flex h-12 shrink-0 items-center gap-3 border-b border-slate-700 px-3">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="打开导航菜单"
+            className="rounded p-1.5 text-slate-300 hover:bg-slate-800"
+          >
+            <Menu size={20} />
+          </button>
+          <span className="text-sm font-medium text-slate-100">Unturned 管理面板</span>
+        </header>
+
+        <div className="flex min-h-0 flex-1">
+        {/* 遮罩——点击关闭抽屉 */}
+        {mobileNavOpen && (
+          <div
+            className="panel-mobile-mask"
+            onClick={() => setMobileNavOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+        <Sidebar mobileOpen={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
+        <main className="panel-main flex-1 overflow-auto">
+          <div key={location.pathname} className="panel-enter h-full px-3 py-3 sm:px-6 sm:py-6">
             <Routes>
               <Route path="/" element={<DashboardPage />} />
               <Route path="/login" element={<Navigate to="/" replace />} />
@@ -122,7 +152,8 @@ function AppLayoutContent() {
             </Routes>
           </div>
         </main>
-      </div>
+        </div>
+    </div>
   );
 }
 

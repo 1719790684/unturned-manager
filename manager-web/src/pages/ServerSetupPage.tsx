@@ -175,9 +175,9 @@ export function ServerSetupPage() {
           </span>
         </div>
 
-        <div className="flex-1 flex gap-4 px-4 md:px-6 pb-4 overflow-hidden">
+        <div className="flex-1 flex flex-col md:flex-row gap-4 px-4 md:px-6 pb-4 overflow-hidden">
           {/* 实例库侧栏(280px) */}
-          <aside className="w-[260px] shrink-0 flex flex-col rounded-lg border border-slate-700 bg-slate-800 overflow-hidden">
+          <aside className="w-full md:w-[260px] shrink-0 flex flex-col rounded-lg border border-slate-700 bg-slate-800 overflow-hidden">
             <div className="px-3 py-3 border-b border-slate-700 flex items-center justify-between">
               <span className="text-sm font-medium text-slate-300">实例库</span>
               <Button

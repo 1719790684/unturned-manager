@@ -22,13 +22,13 @@ interface TabBarProps {
 export function TabBar({ tabs, active, onChange, indicatorStyle = "background" }: TabBarProps) {
   return (
     <div
-      className="relative flex items-center gap-1 p-1 rounded-lg bg-slate-900"
+      className="panel-tabbar relative flex items-center gap-1 p-1 rounded-lg bg-slate-900"
     >
       {tabs.map(({ key, label, icon: Icon }) => (
         <button
           key={key}
           onClick={() => onChange(key)}
-          className="relative flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-colors"
+          className="relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded text-xs font-medium transition-colors"
           style={{ color: active === key ? "#F1F5FB" : "#64748B" }}
         >
           {active === key && (

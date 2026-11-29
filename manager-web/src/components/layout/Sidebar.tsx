@@ -15,6 +15,7 @@ import {
   ScrollText,
   Palette,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import { ServerSelector } from "./ServerSelector.js";
 import { useOptionalAuth } from "../../contexts/AuthContext.js";
@@ -45,6 +46,10 @@ const NAV_ITEMS: NavItem[] = [
 interface SidebarProps {
   /** active 项指示器样式—— left-bar 左侧 3px 竖条（默认）/ background 背景色块 / pill 圆角胶囊 */
   indicatorStyle?: "left-bar" | "background" | "pill";
+  /** 移动端抽屉是否展开 */
+  mobileOpen?: boolean;
+  /** 点击导航/关闭按钮时收起抽屉 */
+  onClose?: () => void;
 }
 
 /**
@@ -53,7 +58,11 @@ interface SidebarProps {
  * active 项指示器用 motion 共享布局动画在两项之间滑动（layoutId = sidebar-active-bar）；
  * indicatorStyle 控制指示器形态，系统减弱动效偏好开启时退化为无动画。
  */
-export function Sidebar({ indicatorStyle = "left-bar" }: SidebarProps = {}) {
+export function Sidebar({
+  indicatorStyle = "left-bar",
+  mobileOpen = false,
+  onClose,
+}: SidebarProps = {}) {
   const { theme, setTheme } = useOptionalTheme();
   const auth = useOptionalAuth();
   const handleLogout = () => {
@@ -65,13 +74,23 @@ export function Sidebar({ indicatorStyle = "left-bar" }: SidebarProps = {}) {
     <aside
       data-testid="sidebar"
       data-indicator-style={indicatorStyle}
+      data-mobile-open={mobileOpen ? "true" : "false"}
       className="panel-sidebar flex h-screen w-[260px] shrink-0 flex-col select-none"
     >
       {/* ── Logo ── */}
-      <div className="px-6 pt-5">
+      <div className="flex items-center justify-between px-6 pt-5">
         <span className="text-xs font-normal tracking-normal text-emerald-500">
           UNTURNED MANAGER
         </span>
+        {/* 移动端关闭按钮 */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="关闭导航菜单"
+          className="panel-mobile-close rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+        >
+          <X size={18} />
+        </button>
       </div>
 
       {/* ── 服务器选择器 ── */}
@@ -84,6 +103,7 @@ export function Sidebar({ indicatorStyle = "left-bar" }: SidebarProps = {}) {
             key={to}
             to={to}
             end={to === "/"}
+            onClick={onClose}
             className={({ isActive }) =>
               `relative flex items-center h-[40px] px-6 text-sm font-normal transition-colors ${
                 isActive ? "" : "hover:text-slate-200"

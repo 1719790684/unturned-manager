@@ -578,3 +578,71 @@ html[data-theme='compact'] .panel-ws-remove { color: #ef4444; }
   .panel-config-grid { grid-template-columns: 1fr !important; }
   .panel-config-actions { width: 100%; justify-content: stretch; }
 }
+
+/* ══════════════════════════════════════════════════════════════
+ * 移动端适配
+ * 桌面端字号被整体放大（body 最小 19px），窄屏必须覆盖为正常值，
+ * 否则一行放不下几个字、所有卡片与表格都会被撑爆。
+ * ══════════════════════════════════════════════════════════════ */
+
+/* 移动端顶栏与关闭按钮——桌面隐藏 */
+.panel-mobile-header,
+.panel-mobile-close {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  /* 侧栏变为抽屉——默认移出屏幕，展开时滑入 */
+  .panel-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 60;
+    transform: translateX(-100%);
+    transition: transform var(--panel-motion-base) var(--panel-ease);
+    box-shadow: 8px 0 32px rgba(0, 0, 0, 0.5);
+  }
+  .panel-sidebar[data-mobile-open='true'] {
+    transform: translateX(0);
+  }
+  .panel-mobile-close {
+    display: block;
+  }
+  .panel-mobile-header {
+    display: flex;
+  }
+  .panel-mobile-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background-color: rgba(0, 0, 0, 0.55);
+  }
+}
+
+/* 窄屏字号恢复——覆盖上方为桌面放大的 min() 值 */
+@media (max-width: 767px) {
+  html { font-size: 16px; }
+  body { font-size: 0.875rem; }
+  .text-xs { font-size: 0.6875rem; }
+  .text-sm { font-size: 0.8125rem; }
+  .text-base { font-size: 0.875rem; }
+  .text-lg { font-size: 1rem; }
+  .text-xl { font-size: 1.125rem; }
+  .text-2xl { font-size: 1.25rem; }
+  .text-3xl { font-size: 1.5rem; }
+
+  /* 卡片内边距收紧，给内容留出宽度 */
+  .panel-card { padding: 0.75rem; }
+  /* 表格在窄屏允许横向滚动而非撑破容器 */
+  .panel-main table { display: table; width: max-content; min-width: 100%; }
+}
+
+/* 窄屏 TabBar 横向滚动，避免多个标签挤压换行 */
+@media (max-width: 767px) {
+  .panel-tabbar {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .panel-tabbar::-webkit-scrollbar { display: none; }
+}
