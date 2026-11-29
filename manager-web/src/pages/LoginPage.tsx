@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { motion, AnimatePresence } from 'motion/react';
@@ -9,6 +10,7 @@ import { Label } from '@/components/ui/label.js';
 import { Button } from '@/components/ui/button.js';
 import { PasswordInput } from '@/components/shared/PasswordInput.js';
 import { useAuth } from '@/contexts/AuthContext.js';
+import { RecoveryPanel } from '@/components/shared/RecoveryPanel.js';
 import { loginSchema, type LoginFormValues } from './loginSchema.js';
 
 /** Card entrance animation */
@@ -26,7 +28,9 @@ const errorVariants = {
 
 export function LoginPage() {
   const { login } = useAuth();
+  const navigate = useNavigate();
   const [serverError, setServerError] = useState('');
+  const [recoveryMode, setRecoveryMode] = useState(false);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -40,6 +44,8 @@ export function LoginPage() {
       setServerError('');
       try {
         await login(values.username, values.password);
+        const preferred = localStorage.getItem('default-page');
+        navigate(preferred && preferred !== '/' ? preferred : '/', { replace: true });
       } catch (err: unknown) {
         const msg =
           err instanceof Error && 'response' in err
@@ -52,7 +58,7 @@ export function LoginPage() {
         setServerError(msg ?? '登录失败，请重试');
       }
     },
-    [login],
+    [login, navigate],
   );
 
   return (
@@ -132,7 +138,7 @@ export function LoginPage() {
           }}
         >
           {/* ── 主标题（左侧方块图标 + 文字，竖向紧凑）── */}
-          <div className="flex items-center gap-2.5">
+          {!recoveryMode && <div className="flex items-center gap-2.5">
             <img
               src="/unturned-logo-square.png"
               alt=""
@@ -147,7 +153,12 @@ export function LoginPage() {
             >
               Unturned 管理面板
             </h1>
-          </div>
+          </div>}
+
+          {recoveryMode ? (
+            <RecoveryPanel onBack={() => { setRecoveryMode(false); setServerError(''); }} />
+          ) : (
+          <>
 
           {/* ── Form ── */}
           <form
@@ -281,6 +292,17 @@ export function LoginPage() {
               )}
             </Button>
           </form>
+
+          {/* 忘记密码入口 */}
+          <button
+            type="button"
+            onClick={() => { setRecoveryMode(true); setServerError(''); }}
+            className="m-0 border-0 bg-transparent p-0 text-xs text-emerald-400 hover:underline cursor-pointer"
+          >
+            忘记密码？用恢复码找回
+          </button>
+          </>
+          )}
 
           {/* ── Footer ── */}
           <p className="m-0 text-xs" style={{ color: '#64748B' }}>

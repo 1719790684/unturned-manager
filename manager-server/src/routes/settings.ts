@@ -28,6 +28,28 @@ export function createSettingsRouter(db: Database.Database): Router {
   const router = Router();
   router.use(authenticateToken);
 
+  // 安全状态汇总——供系统设置页展示真实值，不用静态文案
+  router.get(
+    '/security-status',
+    asyncHandler(async (req, res) => {
+      const user = (req as unknown as { user: { userId: number } }).user;
+      const recoveryCount = (
+        db.prepare(
+          'SELECT COUNT(*) AS count FROM recovery_codes WHERE user_id = ? AND used_at IS NULL',
+        ).get(user.userId) as { count: number }
+      ).count;
+      res.json({
+        data: {
+          accessTokenMinutes: 15,
+          refreshTokenDays: 7,
+          passwordHash: 'Argon2id',
+          recoveryCodesRemaining: recoveryCount,
+          credentialRedaction: true,
+        },
+      });
+    }),
+  );
+
   router.post(
     '/webapi-key',
     validate(SetKeySchema),

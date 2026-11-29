@@ -90,10 +90,152 @@ export class AuthService implements IAuthService {
     logger.info({ userId }, 'User password changed');
   }
 
+  // ── 恢复码（忘记密码时的自助找回）───────────────────────
+
+  /** 恢复码尝试限流：同一用户名 5 次失败后锁 15 分钟（进程内，重启重置） */
+  private recoveryAttempts = new Map<string, { count: number; resetAt: number }>();
+
+  private checkRecoveryRateLimit(username: string): void {
+    const entry = this.recoveryAttempts.get(username);
+    const now = Date.now();
+    if (entry && now < entry.resetAt && entry.count >= 5) {
+      throw new AuthError('too_many_attempts', '尝试次数过多，请 15 分钟后再试', 429);
+    }
+    if (!entry || now >= entry.resetAt) {
+      this.recoveryAttempts.set(username, { count: 0, resetAt: now + 15 * 60_000 });
+    }
+  }
+
+  private recordRecoveryFailure(username: string): void {
+    const entry = this.recoveryAttempts.get(username);
+    if (entry) entry.count++;
+  }
+
+  async generateRecoveryCodes(userId: number, currentPassword: string): Promise<string[]> {
+    const user = this.db
+      .prepare('SELECT id, password_hash FROM users WHERE id = ?')
+      .get(userId) as { id: number; password_hash: string } | undefined;
+    if (!user) throw new AuthError('user_not_found', '用户不存在', 404);
+    if (!(await argon2.verify(user.password_hash, currentPassword))) {
+      throw new AuthError('invalid_credentials', '当前密码错误', 400);
+    }
+
+    // 生成 6 个码，去掉易混淆字符（0/O、1/I/l）
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const codes: string[] = [];
+    const hashes: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      let raw = '';
+      for (let j = 0; j < 12; j++) {
+        raw += alphabet[crypto.randomInt(alphabet.length)];
+      }
+      const formatted = `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+      codes.push(formatted);
+      hashes.push(await argon2.hash(formatted.replace(/-/g, ''), { type: argon2.argon2id }));
+    }
+
+    // 旧码全部作废——每次生成都是全新一组
+    const insert = this.db.prepare(
+      'INSERT INTO recovery_codes (user_id, code_hash) VALUES (?, ?)',
+    );
+    this.db.transaction(() => {
+      this.db.prepare('DELETE FROM recovery_codes WHERE user_id = ?').run(userId);
+      for (const hash of hashes) insert.run(userId, hash);
+    })();
+
+    logger.info({ userId, count: codes.length }, 'Recovery codes generated');
+    return codes;
+  }
+
+  async countRecoveryCodes(userId: number): Promise<number> {
+    const row = this.db
+      .prepare('SELECT COUNT(*) AS count FROM recovery_codes WHERE user_id = ? AND used_at IS NULL')
+      .get(userId) as { count: number };
+    return row.count;
+  }
+
+  async loginWithRecoveryCode(username: string, code: string): Promise<{ recoveryToken: string }> {
+    const normalized = code.replace(/[\s-]/g, '').toUpperCase();
+    if (!/^[A-Z2-9]{12}$/.test(normalized)) {
+      throw new AuthError('invalid_recovery_code', '恢复码格式不正确');
+    }
+
+    this.checkRecoveryRateLimit(username);
+    const user = this.db.prepare('SELECT id, username FROM users WHERE username = ?').get(username) as
+      | { id: number; username: string }
+      | undefined;
+    if (!user) {
+      this.recordRecoveryFailure(username);
+      throw new AuthError('invalid_recovery_code', '用户名或恢复码错误');
+    }
+
+    const rows = this.db
+      .prepare('SELECT id, code_hash FROM recovery_codes WHERE user_id = ? AND used_at IS NULL')
+      .all(user.id) as Array<{ id: number; code_hash: string }>;
+
+    let matchedId: number | null = null;
+    for (const row of rows) {
+      if (await argon2.verify(row.code_hash, normalized)) {
+        matchedId = row.id;
+        break;
+      }
+    }
+    if (matchedId === null) {
+      this.recordRecoveryFailure(username);
+      throw new AuthError('invalid_recovery_code', '用户名或恢复码错误');
+    }
+
+    // 用一次即作废——即使中途失败也不会留下可用码
+    this.db.prepare('UPDATE recovery_codes SET used_at = datetime(\'now\') WHERE id = ?').run(matchedId);
+    this.recoveryAttempts.delete(username);
+
+    const recoveryToken = jwt.sign(
+      {
+        userId: user.id,
+        username: user.username,
+        role: 'admin' as const,
+        tokenType: 'recovery' as const,
+      },
+      config.jwtSecret,
+      { expiresIn: '10m', subject: String(user.id) },
+    );
+    logger.info({ userId: user.id }, 'Recovery code redeemed');
+    return { recoveryToken };
+  }
+
+  validateRecoveryToken(token: string): JwtPayload | null {
+    try {
+      const payload = jwt.verify(token, config.jwtSecret) as JwtPayload;
+      // 只有 recovery 令牌能过重设密码校验——access 令牌不能借道绕过当前密码
+      return payload.tokenType === 'recovery' ? payload : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async resetPasswordWithRecovery(
+    recoveryToken: string,
+    newPassword: string,
+  ): Promise<{ accessToken: string; refreshToken: string }> {
+    const payload = this.validateRecoveryToken(recoveryToken);
+    if (!payload) throw new AuthError('invalid_token', '恢复令牌无效或已过期');
+
+    const newHash = await argon2.hash(newPassword);
+    this.db.transaction(() => {
+      this.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newHash, payload.userId);
+      // 改密后所有恢复码与会话令牌全部作废
+      this.db.prepare('DELETE FROM recovery_codes WHERE user_id = ?').run(payload.userId);
+      this.db.prepare('UPDATE refresh_tokens SET revoked_at = datetime(\'now\') WHERE user_id = ? AND revoked_at IS NULL').run(payload.userId);
+    })();
+
+    logger.info({ userId: payload.userId }, 'Password reset via recovery code');
+    return this.issueTokens(payload.userId, payload.username);
+  }
+
   validateAccessToken(token: string): JwtPayload | null {
     try {
       const payload = jwt.verify(token, config.jwtSecret) as JwtPayload;
-      // 只有访问令牌能过鉴权——刷新令牌即使没过期也不能当 Bearer 用
+      // 只有访问令牌能过鉴权——刷新/恢复令牌即使没过期也不能当 Bearer 用
       return payload.tokenType === 'access' ? payload : null;
     } catch {
       return null;

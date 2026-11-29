@@ -82,5 +82,71 @@ export function createAuthRouter(authService: IAuthService): Router {
     }),
   );
 
+  // ── 恢复码：忘记密码时自助找回 ──────────────────────────
+
+  const RecoveryCodeSchema = z.object({
+    username: z.string().min(1, '用户名不能为空'),
+    code: z.string().min(1, '恢复码不能为空'),
+  });
+
+  const ResetWithRecoverySchema = z.object({
+    recoveryToken: z.string().min(1, '恢复令牌不能为空'),
+    newPass: z.string().min(8, '新密码至少 8 位'),
+    confirm: z.string().min(1, '确认密码不能为空'),
+  }).refine((d) => d.newPass === d.confirm, {
+    message: '两次输入的新密码不一致',
+    path: ['confirm'],
+  });
+
+  const GenerateRecoverySchema = z.object({
+    current: z.string().min(1, '当前密码不能为空'),
+  });
+
+  // 用恢复码换取仅能改密的受限令牌（公开端点）
+  router.post(
+    '/login-with-recovery',
+    validate(RecoveryCodeSchema),
+    asyncHandler(async (req, res) => {
+      const { username, code } = req.body as { username: string; code: string };
+      const data = await authService.loginWithRecoveryCode(username, code);
+      res.json({ data });
+    }),
+  );
+
+  // 用受限令牌重设密码，成功后换发正常令牌（公开端点）
+  router.post(
+    '/reset-with-recovery',
+    validate(ResetWithRecoverySchema),
+    asyncHandler(async (req, res) => {
+      const { recoveryToken, newPass } = req.body as { recoveryToken: string; newPass: string };
+      const data = await authService.resetPasswordWithRecovery(recoveryToken, newPass);
+      res.json({ data });
+    }),
+  );
+
+  // 查询剩余恢复码数量（需登录）
+  router.get(
+    '/recovery-codes/count',
+    authenticateToken,
+    asyncHandler(async (req, res) => {
+      const user = (req as unknown as { user: { userId: number } }).user;
+      const count = await authService.countRecoveryCodes(user.userId);
+      res.json({ data: { count } });
+    }),
+  );
+
+  // 生成新恢复码——需验证当前密码，旧码全部作废（需登录）
+  router.post(
+    '/recovery-codes/generate',
+    authenticateToken,
+    validate(GenerateRecoverySchema),
+    asyncHandler(async (req, res) => {
+      const user = (req as unknown as { user: { userId: number } }).user;
+      const { current } = req.body as { current: string };
+      const codes = await authService.generateRecoveryCodes(user.userId, current);
+      res.json({ data: { codes } });
+    }),
+  );
+
   return router;
 }

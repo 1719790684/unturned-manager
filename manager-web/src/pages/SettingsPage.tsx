@@ -10,6 +10,9 @@ import { Card } from '../components/shared/Card.js';
 import { StaggerContainer } from '../components/shared/StaggerContainer.js';
 import { apiClient } from '../api/client.js';
 import { useTheme, THEMES } from '../contexts/ThemeContext.js';
+import { useNavigate } from 'react-router-dom';
+import { RecoveryCodesCard } from '../components/shared/RecoveryCodesCard.js';
+import { errorMessage } from '../lib/utils.js';
 
 /**
  * Settings 页面——Figma 23:19917 🎨 System Settings。
@@ -18,6 +21,7 @@ import { useTheme, THEMES } from '../contexts/ThemeContext.js';
  */
 export function SettingsPage() {
   const { theme, setTheme } = useTheme();
+  const navigate = useNavigate();
   const [passwordForm, setPasswordForm] = useState({ current: '', newPass: '', confirm: '' });
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -34,6 +38,15 @@ export function SettingsPage() {
   const [testRunning, setTestRunning] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [testResult, setTestResult] = useState<any>(null);
+  // 安全状态（真实数据）
+  const [security, setSecurity] = useState<{
+    accessTokenMinutes: number; refreshTokenDays: number;
+    passwordHash: string; recoveryCodesRemaining: number;
+    credentialRedaction: boolean;
+  } | null>(null);
+  // 默认页面（本地偏好）
+  const [defaultPage, setDefaultPage] = useState(() => localStorage.getItem('default-page') || '/');
+
 
   /** 加载 WebAPI Key 配置状态 */
   const fetchKeyStatus = async () => {
@@ -45,7 +58,12 @@ export function SettingsPage() {
     finally { setKeyLoading(false); }
   };
 
-  useEffect(() => { fetchKeyStatus(); }, []);
+  useEffect(() => {
+    fetchKeyStatus();
+    void apiClient.get('/settings/security-status')
+      .then((res) => setSecurity(res.data.data))
+      .catch(() => undefined);
+  }, []);
 
   /** 保存 WebAPI Key */
   const handleSaveKey = async () => {
@@ -165,16 +183,32 @@ export function SettingsPage() {
           </div>
         </Card>
 
-        {/* 安全配置 —— 简化版：玩家无需了解算法名称，只看登录有效期 */}
+        {/* 安全配置——展示面板真实生效的安全参数 */}
         <Card icon={Shield} title="安全配置">
           <div className="space-y-2 text-sm" style={{ color: '#94A3B8' }}>
             <div className="flex items-center justify-between">
               <span>登录有效期</span>
-              <span style={{ color: '#F1F5FB' }}>15 分钟</span>
+              <span style={{ color: '#F1F5FB' }}>{security ? `${security.accessTokenMinutes} 分钟` : '读取中…'}</span>
             </div>
-            <div className="text-xs" style={{ color: '#64748B' }}>
-              凭据加密与密码哈希已启用行业标准算法，无需手动配置。
+            <div className="flex items-center justify-between">
+              <span>免登录有效期</span>
+              <span style={{ color: '#F1F5FB' }}>{security ? `${security.refreshTokenDays} 天` : '读取中…'}</span>
             </div>
+            <div className="flex items-center justify-between">
+              <span>密码存储方式</span>
+              <span style={{ color: '#F1F5FB' }}>{security?.passwordHash ?? '读取中…'}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>恢复码剩余</span>
+              <span style={{ color: '#F1F5FB' }}>{security ? `${security.recoveryCodesRemaining} 个` : '读取中…'}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>敏感信息脱敏</span>
+              <span style={{ color: '#22C55E' }}>{security?.credentialRedaction ? '已启用' : '读取中…'}</span>
+            </div>
+            <p className="text-xs pt-1" style={{ color: '#64748B' }}>
+              恢复码可在忘记密码时自助重设，在下方「恢复码」卡片中管理。
+            </p>
           </div>
         </Card>
 
@@ -209,29 +243,38 @@ export function SettingsPage() {
               <span style={{ color: '#64748B' }}>中文（固定）</span>
             </div>
             <div className="flex items-center justify-between">
-              <span>默认页面</span>
-              <span style={{ color: '#64748B' }}>仪表盘</span>
+              <span>登录后进入</span>
+              <select
+                value={defaultPage}
+                onChange={(e) => { setDefaultPage(e.target.value); localStorage.setItem('default-page', e.target.value); }}
+                className="rounded border px-2 py-1 text-xs"
+                style={{ backgroundColor: '#0F172A', borderColor: '#334059', color: '#F1F5FB' }}
+                aria-label="默认页面"
+              >
+                <option value="/">仪表盘</option>
+                <option value="/server-setup">服务器</option>
+                <option value="/console">控制台</option>
+                <option value="/config">配置</option>
+                <option value="/players">玩家</option>
+              </select>
             </div>
           </div>
         </Card>
 
-        {/* 面板日志 */}
+        {/* 面板日志——跳转到日志中心查看真实历史 */}
         <Card icon={FileText} title="面板日志">
           <div className="space-y-2 text-sm" style={{ color: '#94A3B8' }}>
-            <div className="flex items-center justify-between">
-              <span>日志级别</span>
-              <span>info</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>日志滚动</span>
-              <span>自动（pino）</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>输出格式</span>
-              <span>结构化 JSON</span>
-            </div>
+            <p className="text-xs m-0">
+              面板运行日志与游戏日志已统一归档到日志中心，支持按分类查看、日期切换与关键词搜索。
+            </p>
+            <Button variant="secondary" size="sm" onClick={() => navigate('/logs')} className="gap-1">
+              <FileText size={12} /> 打开日志中心
+            </Button>
           </div>
         </Card>
+
+        {/* 恢复码——忘记密码时的自助找回 */}
+        <RecoveryCodesCard />
 
         {/* Steam WebAPI Key — 模组页面依赖此项 */}
         <Card icon={Wrench} title="Steam WebAPI Key">

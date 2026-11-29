@@ -5,6 +5,8 @@ interface ConfirmDialogProps {
   open: boolean;
   title: string;
   message: string;
+  /** 可选附加内容——渲染在说明文字与按钮之间（如验证密码的输入框） */
+  children?: React.ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: "danger" | "default";
@@ -20,6 +22,7 @@ export function ConfirmDialog({
   open,
   title,
   message,
+  children,
   confirmLabel = "确认",
   cancelLabel = "取消",
   variant = "default",
@@ -46,6 +49,7 @@ export function ConfirmDialog({
         )}
         <h3 className="text-sm font-medium text-slate-100 mb-1">{title}</h3>
         <p className="text-xs text-slate-400 mb-4">{message}</p>
+        {children}
         <div className="flex items-center gap-2 justify-center">
           <button
             onClick={onCancel}

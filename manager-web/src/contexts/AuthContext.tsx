@@ -10,6 +10,8 @@ interface AuthState {
 interface AuthContextValue extends AuthState {
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** 恢复码重设密码成功后，用返回的新令牌完成登录 */
+  completeRecovery: (username: string, tokens: { accessToken: string; refreshToken: string }) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -44,6 +46,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ isAuthenticated: true, username, restoring: false });
   }, []);
 
+  const completeRecovery = useCallback((
+    username: string,
+    tokens: { accessToken: string; refreshToken: string },
+  ) => {
+    setAccessToken(tokens.accessToken);
+    localStorage.setItem('refreshToken', tokens.refreshToken);
+    setState({ isAuthenticated: true, username, restoring: false });
+  }, []);
+
   const logout = useCallback(async () => {
     const refreshToken = localStorage.getItem('refreshToken');
     const jti = refreshToken ? getTokenJti(refreshToken) : null;
@@ -60,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ ...state, login, logout }}>
+    <AuthContext.Provider value={{ ...state, login, logout, completeRecovery }}>
       {children}
     </AuthContext.Provider>
   );
