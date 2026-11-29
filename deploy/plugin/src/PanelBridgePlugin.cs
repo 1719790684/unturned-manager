@@ -43,6 +43,9 @@ namespace UnturnedManager.PanelBridge
                 var component = host.AddComponent<PanelBridgeComponent>();
                 component.Configure(path, 3f);
 
+                // 一次性导出服务端真实物品图鉴（ID + 名称），供面板使用
+                ExportItemCatalog(dataDir);
+
                 Logger.Log("[PanelBridge] 已加载，快照：" + path);
             }
             catch (Exception ex)
@@ -59,6 +62,68 @@ namespace UnturnedManager.PanelBridge
                 host = null;
             }
             Instance = null;
+        }
+
+        /// <summary>
+        /// 遍历服务端运行时全部物品资产，导出真实 ID + 名称。
+        /// 用反射读取属性名以兼容不同游戏版本（id / itemName / FriendlyName）。
+        /// </summary>
+        private static void ExportItemCatalog(string dataDir)
+        {
+            try
+            {
+                var assetType = typeof(EAssetType).GetField("ITEM");
+                if (assetType == null) { Logger.LogWarning("[PanelBridge] 未找到 EAssetType.ITEM"); return; }
+                var itemEnum = (EAssetType)assetType.GetValue(null);
+
+                // 反射找 id 属性名（ushort）——Asset 基类上叫 id
+                // Unturned 中 id 是字段（field），不是属性
+                var idField = typeof(ItemAsset).GetField("id");
+                if (idField == null)
+                {
+                    Logger.LogWarning("[PanelBridge] 未找到 ItemAsset.id 字段");
+                    return;
+                }
+
+                var nameProp = typeof(ItemAsset).GetProperty("itemName");
+                var friendlyProp = typeof(ItemAsset).GetProperty("FriendlyName");
+
+                var sb = new System.Text.StringBuilder();
+                sb.Append("{\"generatedAt\":\"").Append(DateTime.UtcNow.ToString("o")).Append("\",\"items\":[");
+                var list = new List<string>();
+                // Unturned 物品 ID 是 ushort，实际使用 < 4096；留有余量扫到 8191
+                for (int id = 1; id <= 8191; id++)
+                {
+                    try
+                    {
+                        var asset = Assets.find(itemEnum, (ushort)id) as ItemAsset;
+                        if (asset == null) continue;
+                        ushort realId = (ushort)idField.GetValue(asset);
+                        string name = "";
+                        if (nameProp != null) name = nameProp.GetValue(asset, null) as string ?? "";
+                        if (string.IsNullOrEmpty(name) && friendlyProp != null)
+                            name = friendlyProp.GetValue(asset, null) as string ?? "";
+                        if (string.IsNullOrEmpty(name)) continue;
+                        list.Add("{\"id\":" + realId + ",\"name\":\"" + Esc(name) + "\"}");
+                    }
+                    catch { /* 单个物品失败不影响整体 */ }
+                }
+                sb.Append(string.Join(",", list)).Append("]}");
+                System.IO.File.WriteAllText(System.IO.Path.Combine(dataDir, "catalog.json"),
+                    sb.ToString(), new UTF8Encoding(false));
+                Logger.Log("[PanelBridge] 已导出物品图鉴，共 " + list.Count + " 项");
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning("[PanelBridge] 导出图鉴失败：" + ex.Message);
+            }
+        }
+
+        private static string Esc(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            return s.Replace("\\", "\\\\").Replace("\"", "\\\"")
+                    .Replace("\n", " ").Replace("\r", " ");
         }
 
         /// <summary>
