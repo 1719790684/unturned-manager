@@ -10,7 +10,8 @@ const BackupIdSchema = z.object({ backupId: z.string().min(1) });
 const CreateBackupSchema = z.object({ label: z.string().max(30).optional() });
 
 export function createBackupRouter(backupService: IBackupService): Router {
-  const router = Router();
+  // 挂载在 /servers/:id/backups——需要合并父路由的 serverId 参数
+  const router = Router({ mergeParams: true });
   router.use(authenticateToken);
 
   // 备份列表

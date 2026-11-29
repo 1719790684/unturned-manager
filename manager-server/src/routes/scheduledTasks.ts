@@ -24,7 +24,8 @@ const TaskIdSchema = z.object({
 });
 
 export function createScheduledTasksRouter(service: IScheduledTaskService): Router {
-  const router = Router();
+  // 挂载在 /servers/:id/scheduled-tasks——需要合并父路由的 serverId 参数
+  const router = Router({ mergeParams: true });
   router.use(authenticateToken);
 
   router.get(
