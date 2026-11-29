@@ -68,7 +68,9 @@ export function ServerControlCard({
   const pending = pendingId === serverId;
   const isRunning = serverState === "RUNNING";
 
-  const handleStart = async () => {
+  const [gsltConfirmOpen, setGsltConfirmOpen] = useState(false);
+
+  const doStart = async () => {
     setActionError(null);
     try {
       await start(serverId);
@@ -76,6 +78,22 @@ export function ServerControlCard({
     } catch (e: unknown) {
       setActionError(e instanceof Error ? e.message : "启动失败");
     }
+  };
+
+  const handleStart = async () => {
+    setActionError(null);
+    try {
+      const res = await apiClient.get<{ data: { gsltMissing: boolean } }>(
+        `/servers/${serverId}/config/startup-check`,
+      );
+      if (res.data.data?.gsltMissing) {
+        setGsltConfirmOpen(true);
+        return;
+      }
+    } catch {
+      // 检查失败不阻塞启动——避免检查接口异常导致开不了服
+    }
+    await doStart();
   };
 
   const handleStop = async () => {
@@ -284,6 +302,19 @@ export function ServerControlCard({
         loading={pending}
         onConfirm={handleStop}
         onCancel={() => setStopConfirmOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={gsltConfirmOpen}
+        title="服务器登录令牌未配置"
+        message="没有配置服务器登录令牌，服务器可能无法出现在官方服务器列表中。仍要启动吗？"
+        confirmLabel="仍然启动"
+        loading={pending}
+        onConfirm={() => {
+          setGsltConfirmOpen(false);
+          void doStart();
+        }}
+        onCancel={() => setGsltConfirmOpen(false)}
       />
 
       <ConfirmDialog

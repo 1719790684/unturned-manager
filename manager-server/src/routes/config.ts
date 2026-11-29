@@ -24,6 +24,15 @@ export function createConfigRouter(configService: IConfigService): Router {
     }),
   );
 
+  // 启动前检查（登录令牌缺失提醒）
+  router.get(
+    '/:id/config/startup-check',
+    asyncHandler(async (req, res) => {
+      const data = await configService.startupCheck(req.params.id as never);
+      res.json({ data });
+    }),
+  );
+
   // Commands.dat 原始文本（服务器设置页的行式编辑——与结构化接口是两回事）
   router.get(
     '/:id/config/commands/raw',

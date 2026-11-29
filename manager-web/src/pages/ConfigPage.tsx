@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { TabBar } from "../components/shared/TabBar.js";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select.js";
 import { ConfigSection } from "../components/shared/ConfigSection.js";
 import { ConfigField } from "../components/shared/ConfigField.js";
 import { ConfigToggle } from "../components/shared/ConfigToggle.js";
@@ -183,6 +184,26 @@ const EMPTY_FIELDS: CommandsFields = {
   Gold: false,
   Hide_Admins: false,
   Sync: false,
+};
+
+/** 配置预设——只覆盖玩法相关字段，保留服务器名称/端口/令牌/主人等身份设置 */
+const CONFIG_PRESETS: Record<string, Partial<CommandsFields>> = {
+  "休闲生存": {
+    PvE: true, Mode: "Normal", MaxPlayers: "10", Perspective: "First",
+    Chatrate: "0.5", Cycle: "7200", LogChat: true, LogJoin: true, LogDeath: true,
+  },
+  "硬核生存": {
+    PvE: false, Mode: "Normal", MaxPlayers: "5", Perspective: "First",
+    Chatrate: "2", Cycle: "1800", LogChat: true, LogJoin: true, LogDeath: true,
+  },
+  "PvP 竞技": {
+    PvE: false, Mode: "Normal", MaxPlayers: "20", Perspective: "First",
+    Chatrate: "1", Cycle: "3600", LogChat: true, LogJoin: true, LogDeath: true,
+  },
+  "高倍率": {
+    PvE: false, Mode: "Normal", MaxPlayers: "12", Perspective: "First",
+    Chatrate: "0.5", Cycle: "3600", LogChat: true, LogJoin: true, LogDeath: true,
+  },
 };
 
 // ─── Config.txt fields ─────────────────────────────────
@@ -561,6 +582,14 @@ function ConfigContent({ serverId }: { serverId: string }) {
     setFields((prev) => ({ ...prev, [key]: value }));
     setDirty(true);
   };
+
+  const handlePreset = (name: string) => {
+    const preset = CONFIG_PRESETS[name];
+    if (!preset) return;
+    setFields((prev) => ({ ...prev, ...preset }));
+    setDirty(true);
+    toast.success(`已套用「${name}」预设，检查后点保存生效`);
+  };
   const handleTxtChange = (
     key: keyof ConfigTxtFields,
     value: string | boolean,
@@ -647,6 +676,16 @@ function ConfigContent({ serverId }: { serverId: string }) {
             服务器配置
           </h1>
           <div className="flex items-center gap-2">
+            <Select onValueChange={(v) => handlePreset(String(v))}>
+              <SelectTrigger className="h-8 text-xs w-28" aria-label="配置预设">
+                <SelectValue placeholder="配置预设" />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.keys(CONFIG_PRESETS).map((name) => (
+                  <SelectItem key={name} value={name}>{name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {saved && (
               <span className="flex items-center gap-1 text-xs text-emerald-500">
                 <Check size={14} /> 已保存

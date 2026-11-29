@@ -8,6 +8,8 @@ export interface IConfigService {
    */
   writeCommandsDat(serverId: ServerId, config: CommandsDatRecord, expectedMtime?: number): Promise<void>;
 
+  /** 启动前检查——服务器登录令牌是否缺失 */
+  startupCheck(serverId: ServerId): Promise<{ gsltMissing: boolean }>;
   /** 读取 Commands.dat 原始文本（服务器设置页的行式编辑用） */
   readCommandsRaw(serverId: ServerId): Promise<{ content: string; mtime: number }>;
   /** 写入 Commands.dat 原始文本（带 mtime 乐观锁） */

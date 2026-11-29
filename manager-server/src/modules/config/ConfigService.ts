@@ -200,6 +200,12 @@ export class ConfigService implements IConfigService {
     return parseCommandsDatContent(content);
   }
 
+  async startupCheck(serverId: ServerId): Promise<{ gsltMissing: boolean }> {
+    const record = await this.readCommandsDat(serverId);
+    const gslt = (record.known.GSLT ?? '').trim();
+    return { gsltMissing: gslt.length === 0 };
+  }
+
   async readCommandsRaw(serverId: ServerId): Promise<{ content: string; mtime: number }> {
     const absPath = this.resolvePath(serverId, "Server/Commands.dat");
     try {
