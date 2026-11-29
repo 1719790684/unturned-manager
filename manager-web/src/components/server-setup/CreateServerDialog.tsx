@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -6,6 +7,7 @@ import { Dialog } from "../shared/Dialog.js";
 import { Button } from "../ui/button.js";
 import { Input } from "../ui/input.js";
 import type { CreateServerPayload } from "@/hooks/useServer";
+import { apiClient } from "@/api/client";
 
 interface CreateServerForm {
   id: string;
@@ -45,6 +47,7 @@ export function CreateServerDialog({
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<CreateServerForm>({
     defaultValues: {
@@ -55,6 +58,23 @@ export function CreateServerDialog({
       installDir: "/opt/unturned",
     },
   });
+
+  const [suggested, setSuggested] = useState<number | null>(null);
+
+  // 打开弹窗时拉取一个不与现有实例冲突的端口作为默认值
+  useEffect(() => {
+    if (!open) return;
+    void apiClient
+      .get<{ data: { port: number } }>("/servers/suggest-port")
+      .then((res) => {
+        const port = res.data.data?.port;
+        if (typeof port === "number") {
+          setSuggested(port);
+          setValue("gamePort", port);
+        }
+      })
+      .catch(() => undefined);
+  }, [open, setValue]);
 
   const onSubmit = async (data: CreateServerForm) => {
     if (!onCreated) {
@@ -111,9 +131,18 @@ export function CreateServerDialog({
             />
           </div>
           <div>
-            <label className="block text-sm text-slate-400 mb-1">
-              游戏端口
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-sm text-slate-400">游戏端口</label>
+              {suggested !== null && (
+                <button
+                  type="button"
+                  onClick={() => setValue("gamePort", suggested)}
+                  className="text-xs text-emerald-400 hover:underline"
+                >
+                  用推荐端口 {suggested}
+                </button>
+              )}
+            </div>
             <Input
               type="number"
               {...register("gamePort", {
@@ -122,6 +151,9 @@ export function CreateServerDialog({
               })}
               className="h-9 text-sm"
             />
+            <p className="text-xs text-slate-500 mt-1">
+              每个实例会占用端口本身和下一个端口，不能与其他实例重复
+            </p>
             {errors.gamePort && (
               <p
                 role="alert"

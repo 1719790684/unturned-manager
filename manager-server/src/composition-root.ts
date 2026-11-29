@@ -64,6 +64,7 @@ import { IncidentsService } from "./modules/incidents/IncidentsService.js";
 import { SystemInfoService } from "./modules/system/SystemInfoService.js";
 import { PlayerService } from "./modules/players/PlayerService.js";
 import { BackupService } from "./modules/backup/BackupService.js";
+import { PortService } from "./modules/server/PortService.js";
 import { ScheduledTaskService } from "./modules/scheduledTasks/ScheduledTaskService.js";
 import { LogCenterService } from "./modules/logs/LogCenterService.js";
 import { wsBroadcaster } from "./ws/gateway.js";
@@ -88,6 +89,7 @@ export interface AppContainer {
   u3dsStatus: IU3dsStatusProvider;
   playerService: IPlayerService;
   backupService: IBackupService;
+  portService: PortService;
   scheduledTaskService: IScheduledTaskService;
   logCenterService: ILogCenterService;
   // LDM（Mod 框架）——3 模块 + 1 个 reader（独立于 PtyManager/RocketRuntimeReader）
@@ -166,6 +168,7 @@ export function buildContainer(db: Database.Database): AppContainer {
   // 玩家服务——依赖 serverManager（已在上方赋值）+ ptyManager（下发管理命令）
   const playerService = new PlayerService(ptyManager, serverManager);
   const backupService = new BackupService(serverManager);
+  const portService = new PortService();
   const scheduledTaskService = new ScheduledTaskService(db, serverManager, ptyManager, backupService);
   const logCenterService = new LogCenterService();
 
@@ -349,6 +352,7 @@ export function buildContainer(db: Database.Database): AppContainer {
     u3dsStatus,
     playerService,
     backupService,
+    portService,
     scheduledTaskService,
     logCenterService,
     ldmVersionReader,

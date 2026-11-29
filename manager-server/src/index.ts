@@ -118,7 +118,7 @@ app.get("/api/health", (_req, res) => {
 
 // API 路由
 app.use("/api/auth", createAuthRouter(container.authService));
-app.use("/api/servers", createServersRouter(container.serverManager));
+app.use("/api/servers", createServersRouter(container.serverManager, container.portService));
 // 全局 Mod 浏览（Steam 创意工坊搜索/详情/批量——不依赖服务器实例）
 app.use("/api/mods", createModBrowseRouter(container.workshopMeta));
 // 服务器 Mod 操作（下载/已下载/应用/删除/acf——依赖服务器实例）

@@ -8,8 +8,10 @@ import {
 import { authenticateToken } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
+import { AppError } from "../utils/AppError.js";
+import { PortService } from "../modules/server/PortService.js";
 
-export function createServersRouter(serverManager: IServerManager): Router {
+export function createServersRouter(serverManager: IServerManager, portService: PortService): Router {
   const router = Router();
   router.use(authenticateToken);
 
@@ -21,10 +23,30 @@ export function createServersRouter(serverManager: IServerManager): Router {
     }),
   );
 
+  // 建议可用端口——创建实例时给前端预填
+  router.get(
+    "/suggest-port",
+    asyncHandler(async (req, res) => {
+      const start = Number((req.query as { start?: string }).start) || 27015;
+      const port = await portService.suggest(start);
+      res.json({ data: { port, queryPort: port + 1 } });
+    }),
+  );
+
   router.post(
     "/",
     validate(CreateServerSchema),
     asyncHandler(async (req, res) => {
+      const body = req.body as { id: string; gamePort: number };
+      const conflicts = await portService.check(body.gamePort);
+      if (conflicts.length > 0) {
+        const c = conflicts[0]!;
+        throw new AppError(
+          "port-conflict",
+          `端口 ${c.port} 已被实例 ${c.usedBy} 占用，建议改用 ${await portService.suggest()}`,
+          409,
+        );
+      }
       await serverManager.createServer(req.body);
       res.status(201).json({ data: { message: "服务端创建成功" } });
     }),
@@ -34,6 +56,18 @@ export function createServersRouter(serverManager: IServerManager): Router {
     "/:id",
     validate(ConfigureServerSchema),
     asyncHandler(async (req, res) => {
+      const patch = req.body as { gamePort?: number };
+      if (patch.gamePort !== undefined) {
+        const conflicts = await portService.check(patch.gamePort, req.params.id as never);
+        if (conflicts.length > 0) {
+          const c = conflicts[0]!;
+          throw new AppError(
+            "port-conflict",
+            `端口 ${c.port} 已被实例 ${c.usedBy} 占用，建议改用 ${await portService.suggest()}`,
+            409,
+          );
+        }
+      }
       await serverManager.configureServer(req.params.id as never, req.body);
       res.json({ data: { message: "配置已更新" } });
     }),
