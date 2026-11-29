@@ -28,6 +28,7 @@ import {
   type IPlayerService,
   type IPlayerDetailsService,
   type IAuthSessionService,
+  type IAuditService,
   type IBackupService,
   type IScheduledTaskService,
   type ILogCenterService,
@@ -67,6 +68,7 @@ import { SystemInfoService } from "./modules/system/SystemInfoService.js";
 import { PlayerService } from "./modules/players/PlayerService.js";
 import { PlayerDetailsService } from "./modules/players/PlayerDetailsService.js";
 import { AuthSessionService } from "./modules/auth/AuthSessionService.js";
+import { AuditService } from "./modules/audit/AuditService.js";
 import { BackupService } from "./modules/backup/BackupService.js";
 import { PortService } from "./modules/server/PortService.js";
 import { ScheduledTaskService } from "./modules/scheduledTasks/ScheduledTaskService.js";
@@ -94,6 +96,7 @@ export interface AppContainer {
   playerService: IPlayerService;
   playerDetailsService: IPlayerDetailsService;
   authSessionService: IAuthSessionService;
+  auditService: IAuditService;
   backupService: IBackupService;
   portService: PortService;
   scheduledTaskService: IScheduledTaskService;
@@ -175,6 +178,7 @@ export function buildContainer(db: Database.Database): AppContainer {
   const playerService = new PlayerService(ptyManager, serverManager);
   const playerDetailsService = new PlayerDetailsService();
   const authSessionService = new AuthSessionService(db);
+  const auditService = new AuditService(db);
   const backupService = new BackupService(serverManager);
   const portService = new PortService();
   const scheduledTaskService = new ScheduledTaskService(db, serverManager, ptyManager, backupService);
@@ -361,6 +365,7 @@ export function buildContainer(db: Database.Database): AppContainer {
     playerService,
     playerDetailsService,
     authSessionService,
+    auditService,
     backupService,
     portService,
     scheduledTaskService,

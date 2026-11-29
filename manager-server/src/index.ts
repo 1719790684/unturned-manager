@@ -24,6 +24,7 @@ import { wsBroadcaster } from "./ws/gateway.js";
 
 import { createAuthRouter } from "./routes/auth.js";
 import { createAuthSessionsRouter } from "./routes/authSessions.js";
+import { createAuditRouter } from "./routes/audit.js";
 import { createServersRouter } from "./routes/servers.js";
 import { createModsRouter } from "./routes/mods.js";
 import { createModBrowseRouter } from "./routes/mod-browse.js";
@@ -118,8 +119,9 @@ app.get("/api/health", (_req, res) => {
 });
 
 // API 路由
-app.use("/api/auth", createAuthRouter(container.authService));
+app.use("/api/auth", createAuthRouter(container.authService, container.auditService));
 app.use("/api/auth/sessions", createAuthSessionsRouter(container.authSessionService));
+app.use("/api/audit", createAuditRouter(container.auditService));
 app.use("/api/servers", createServersRouter(container.serverManager, container.portService));
 // 全局 Mod 浏览（Steam 创意工坊搜索/详情/批量——不依赖服务器实例）
 app.use("/api/mods", createModBrowseRouter(container.workshopMeta));
@@ -170,7 +172,7 @@ app.use(
   createIncidentsRouter(container.incidentsService),
 );
 // 玩家列表与管理——按 ServerID 嵌套路由
-app.use("/api/servers/:id/players", createPlayersRouter(container.playerService, container.playerDetailsService));
+app.use("/api/servers/:id/players", createPlayersRouter(container.playerService, container.playerDetailsService, container.auditService));
 // 存档备份与回滚——按 ServerID 嵌套路由
 app.use("/api/servers/:id/backups", createBackupRouter(container.backupService));
 // 定时任务——按 ServerID 嵌套路由

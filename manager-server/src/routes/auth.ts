@@ -5,6 +5,7 @@ import { validate } from '../middleware/validate.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { LoginLimiter } from '../modules/auth/LoginLimiter.js';
+import type { IAuditService } from '@unturned-manager/shared';
 
 const LoginSchema = z.object({
   username: z.string().min(1, '用户名不能为空'),
@@ -28,7 +29,7 @@ const ChangePasswordSchema = z.object({
   path: ['confirm'],
 });
 
-export function createAuthRouter(authService: IAuthService): Router {
+export function createAuthRouter(authService: IAuthService, auditService: IAuditService): Router {
   const router = Router();
   const loginLimiter = new LoginLimiter();
 
@@ -43,9 +44,11 @@ export function createAuthRouter(authService: IAuthService): Router {
       try {
         const tokens = await authService.login(username, password);
         loginLimiter.clear(clientKey);
+        auditService.record({ category: 'auth', action: '登录成功', detail: `用户 ${username}`, ip: clientKey });
         res.json({ data: tokens });
       } catch (err) {
         loginLimiter.recordFailure(clientKey);
+        auditService.record({ category: 'auth', action: '登录失败', detail: `用户 ${username}`, ip: clientKey, success: false });
         throw err;
       }
     }),
@@ -89,6 +92,7 @@ export function createAuthRouter(authService: IAuthService): Router {
       }
       const body = req.body as { current: string; newPass: string };
       await authService.changePassword(user.userId, body.current, body.newPass);
+      auditService.record({ category: 'security', action: '修改密码', detail: `用户 ID ${user.userId}`, ip: req.ip });
       res.json({ data: { message: '密码已更新' } });
     }),
   );
@@ -120,6 +124,7 @@ export function createAuthRouter(authService: IAuthService): Router {
     asyncHandler(async (req, res) => {
       const { username, code } = req.body as { username: string; code: string };
       const data = await authService.loginWithRecoveryCode(username, code);
+      auditService.record({ category: 'auth', action: '使用恢复码', detail: `用户 ${username}`, ip: req.ip });
       res.json({ data });
     }),
   );
@@ -131,6 +136,7 @@ export function createAuthRouter(authService: IAuthService): Router {
     asyncHandler(async (req, res) => {
       const { recoveryToken, newPass } = req.body as { recoveryToken: string; newPass: string };
       const data = await authService.resetPasswordWithRecovery(recoveryToken, newPass);
+      auditService.record({ category: 'security', action: '通过恢复码重设密码', ip: req.ip });
       res.json({ data });
     }),
   );
@@ -155,6 +161,7 @@ export function createAuthRouter(authService: IAuthService): Router {
       const user = (req as unknown as { user: { userId: number } }).user;
       const { current } = req.body as { current: string };
       const codes = await authService.generateRecoveryCodes(user.userId, current);
+      auditService.record({ category: 'security', action: '生成恢复码', detail: `用户 ID ${user.userId}，共 ${codes.length} 个`, ip: req.ip });
       res.json({ data: { codes } });
     }),
   );

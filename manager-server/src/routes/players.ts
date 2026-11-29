@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import type { IPlayerDetailsService, IPlayerService, ServerId } from "@unturned-manager/shared";
+import type { IAuditService, IPlayerDetailsService, IPlayerService, ServerId } from "@unturned-manager/shared";
 import { authenticateToken } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
@@ -31,6 +31,7 @@ const ActionSchema = z.object({
 export function createPlayersRouter(
   playerService: IPlayerService,
   detailsService: IPlayerDetailsService,
+  auditService: IAuditService,
 ): Router {
   const router = Router({ mergeParams: true });
   router.use(authenticateToken);
@@ -58,6 +59,14 @@ export function createPlayersRouter(
     asyncHandler(async (req, res) => {
       const serverId = (req.params.id ?? "") as ServerId;
       const result = await playerService.act(serverId, req.body);
+      const body = req.body as { steamId: string; action: string };
+      auditService.record({
+        category: 'player',
+        action: `玩家操作：${body.action}`,
+        detail: `实例 ${serverId} · 玩家 ${body.steamId}`,
+        ip: req.ip,
+        success: result.ok,
+      });
       res.json({ data: result });
     }),
   );
