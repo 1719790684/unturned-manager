@@ -570,7 +570,7 @@ export function FilesPage() {
             </label>
             <div className="flex items-center gap-2 justify-end">
               <button onClick={() => setShowPermissions(false)} className="rounded text-slate-400 hover:text-slate-200 h-7 px-3 text-xs">取消</button>
-              <button onClick={() => setShowPermissions(false)} className="rounded text-white h-7 px-3 text-xs" style={{ backgroundColor: '#22C55E' }}>保存</button>
+              <button disabled title="权限修改暂未开放" className="rounded h-7 px-3 text-xs opacity-50 cursor-not-allowed text-slate-300" style={{ backgroundColor: '#334155' }}>暂不支持修改</button>
             </div>
           </div>
         </DO>

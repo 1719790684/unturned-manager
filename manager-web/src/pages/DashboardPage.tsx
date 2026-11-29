@@ -143,7 +143,7 @@ export function DashboardPage() {
         {/* ── 跳转入口 ── */}
         <div className="flex items-center gap-2">
           <a
-            href={`/${server.id}/server-setup`}
+            href="/server-setup"
             className={cn(buttonVariants({ variant: "secondary", size: "default" }))}
           >
             <ArrowRight size={14} />

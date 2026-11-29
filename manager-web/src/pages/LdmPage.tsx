@@ -84,6 +84,19 @@ function LdmContent({ serverId }: { serverId: string }) {
   const [permissionsDirty, setPermissionsDirty] = useState(false);
   const isDirty = frameworkDirty || permissionsDirty;
 
+  const applyMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiClient.post(`/servers/${serverId}/ldm/apply`, {});
+      return res.data.data;
+    },
+    onSuccess: () => {
+      toast.success("变更已应用，服务端正在重启");
+      setFrameworkDirty(false);
+      setPermissionsDirty(false);
+    },
+    onError: (err) => toast.error(errorMessage(err, "应用变更失败")),
+  });
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -93,7 +106,8 @@ function LdmContent({ serverId }: { serverId: string }) {
         <Button
           variant={isDirty ? "glow" : "secondary"}
           animation={isDirty ? "glow-pulse" : "normal"}
-          disabled={!isDirty}
+          disabled={!isDirty || applyMutation.isPending}
+          onClick={() => applyMutation.mutate()}
           data-testid="ldm-apply-button"
         >
           <Save size={14} />

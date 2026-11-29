@@ -71,3 +71,8 @@ export function useAuth(): AuthContextValue {
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
 }
+
+/** 鉴权能力可选获取——独立组件（如侧栏）在无 Provider 的测试/嵌入场景下降级为空操作 */
+export function useOptionalAuth(): Pick<AuthContextValue, 'logout'> | null {
+  return useContext(AuthContext);
+}

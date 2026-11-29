@@ -12,15 +12,16 @@ interface LaunchCommandsDialogProps {
   open: boolean;
   serverId: string;
   currentCommands: string;
+  commandsMtime?: number;
   onClose: () => void;
-  onSaved?: (commands: string) => void;
+  onSaved?: (commands: string, mtime: number) => void;
 }
 
 /**
  * 启动命令编辑弹窗——单 textarea(Figma 20:19524)+ 取消/保存。
  * 行式命令文本,等宽字体显示。
  */
-export function LaunchCommandsDialog({ open, serverId, currentCommands, onClose, onSaved }: LaunchCommandsDialogProps) {
+export function LaunchCommandsDialog({ open, serverId, currentCommands, commandsMtime = 0, onClose, onSaved }: LaunchCommandsDialogProps) {
   const {
     register,
     handleSubmit,
@@ -37,9 +38,12 @@ export function LaunchCommandsDialog({ open, serverId, currentCommands, onClose,
 
   const onSubmit = async (data: LaunchCommandsForm) => {
     try {
-      await apiClient.put(`/servers/${serverId}/config/commands`, { commands: data.commands });
-      toast.success('启动命令已保存');
-      onSaved?.(data.commands);
+      const res = await apiClient.put<{ data: { mtime?: number } }>(
+        `/servers/${serverId}/config/commands/raw`,
+        { content: data.commands, expectedMtime: commandsMtime },
+      );
+      toast.success('命令已保存');
+      onSaved?.(data.commands, res.data?.data?.mtime ?? commandsMtime);
       onClose();
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;

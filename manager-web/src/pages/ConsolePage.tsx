@@ -174,7 +174,7 @@ function ConsoleContent({ serverId }: { serverId: string }) {
 
   // 发送命令——sendCommand 经 WS terminal_input 写入 PTY
   const handleSend = useCallback(
-    async (cmd?: string) => {
+    async (cmd?: string, confirmed = false) => {
       const command = (cmd ?? input).trim();
       if (!command) return;
 
@@ -190,7 +190,8 @@ function ConsoleContent({ serverId }: { serverId: string }) {
         "cheats",
       ].includes(cmdName);
 
-      if (isDangerous && (!showConfirm || showConfirm.command !== command)) {
+      // confirmed=true 表示已经过确认弹窗，直接执行——带参数的命令不会因两次字符串不等而反复弹框
+      if (!confirmed && isDangerous) {
         setShowConfirm({ command, dangerous: true, needsParam: true });
         return;
       }
@@ -216,7 +217,7 @@ function ConsoleContent({ serverId }: { serverId: string }) {
 
       await sendCommand(command, isDangerous);
     },
-    [input, sendCommand, showConfirm, handleShutdown],
+    [input, sendCommand, handleShutdown],
   );
 
   // 键盘处理
@@ -224,8 +225,9 @@ function ConsoleContent({ serverId }: { serverId: string }) {
     (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key === "Enter") {
         if (showConfirm) {
-          // 再按一次 Enter 确认执行
-          handleSend(showConfirm.command);
+          // 再按一次 Enter 确认执行（带参数命令的最终值在弹窗里，这里用弹窗提醒的命令）
+          if (showConfirm.needsParam) return;
+          handleSend(showConfirm.command, true);
         } else {
           handleSend();
         }
@@ -482,7 +484,7 @@ function ConsoleContent({ serverId }: { serverId: string }) {
         needsParam={showConfirm?.needsParam ?? false}
         onConfirm={(finalCommand) => {
           setShowConfirm(null);
-          handleSend(finalCommand);
+          void handleSend(finalCommand, true);
         }}
         onCancel={() => setShowConfirm(null)}
       />

@@ -8,6 +8,11 @@ export interface IConfigService {
    */
   writeCommandsDat(serverId: ServerId, config: CommandsDatRecord, expectedMtime?: number): Promise<void>;
 
+  /** 读取 Commands.dat 原始文本（服务器设置页的行式编辑用） */
+  readCommandsRaw(serverId: ServerId): Promise<{ content: string; mtime: number }>;
+  /** 写入 Commands.dat 原始文本（带 mtime 乐观锁） */
+  writeCommandsRaw(serverId: ServerId, content: string, expectedMtime?: number): Promise<void>;
+
   readConfigTxt(serverId: ServerId): Promise<ConfigTxtRecord>;
   writeConfigTxt(serverId: ServerId, entries: ConfigTxtRecord, expectedMtime?: number): Promise<void>;
 

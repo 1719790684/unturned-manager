@@ -200,6 +200,30 @@ export class ConfigService implements IConfigService {
     return parseCommandsDatContent(content);
   }
 
+  async readCommandsRaw(serverId: ServerId): Promise<{ content: string; mtime: number }> {
+    const absPath = this.resolvePath(serverId, "Server/Commands.dat");
+    try {
+      const [content, stat] = await Promise.all([
+        fs.readFile(absPath, "utf-8"),
+        fs.stat(absPath),
+      ]);
+      return { content, mtime: Math.floor(stat.mtimeMs) };
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+        return { content: "", mtime: 0 };
+      }
+      throw err;
+    }
+  }
+
+  async writeCommandsRaw(
+    serverId: ServerId,
+    content: string,
+    expectedMtime?: number,
+  ): Promise<void> {
+    await this.atomicWrite(serverId, "Server/Commands.dat", content, expectedMtime);
+  }
+
   async writeCommandsDat(
     serverId: ServerId,
     record: CommandsDatRecord,

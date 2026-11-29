@@ -10,8 +10,11 @@ import {
   Zap,
   Puzzle,
   User,
+  LogOut,
 } from "lucide-react";
 import { ServerSelector } from "./ServerSelector.js";
+import { useOptionalAuth } from "../../contexts/AuthContext.js";
+import { toast } from "sonner";
 
 interface NavItem {
   to: string;
@@ -43,6 +46,12 @@ interface SidebarProps {
  * indicatorStyle 控制指示器形态，系统减弱动效偏好开启时退化为无动画。
  */
 export function Sidebar({ indicatorStyle = "left-bar" }: SidebarProps = {}) {
+  const auth = useOptionalAuth();
+  const handleLogout = () => {
+    if (!auth) return;
+    void auth.logout().then(() => toast.success("已退出登录"));
+  };
+
   return (
     <aside
       data-testid="sidebar"
@@ -125,6 +134,16 @@ export function Sidebar({ indicatorStyle = "left-bar" }: SidebarProps = {}) {
       <div className="flex items-center gap-2 px-6 h-[40px] shrink-0 text-sm font-normal text-slate-400">
         <User size={16} className="shrink-0" />
         <span>管理员</span>
+        <button
+          type="button"
+          onClick={handleLogout}
+          data-testid="sidebar-logout"
+          aria-label="退出登录"
+          title="退出登录"
+          className="ml-auto p-1 rounded hover:text-slate-200 hover:bg-slate-800"
+        >
+          <LogOut size={15} />
+        </button>
       </div>
 
       <div className="flex-1" />

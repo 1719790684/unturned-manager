@@ -27,10 +27,9 @@ interface SteamCmdStatus {
 }
 
 interface ServerCommands {
-  commands: string;
+  content: string;
+  mtime: number;
 }
-
-const TIPS: never[] = [];
 
 /**
  * 服务器设置页面——Figma 🎨 Server Setup + 实例库侧栏。
@@ -59,6 +58,13 @@ export function ServerSetupPage() {
       ? currentServerId
       : (servers[0]?.id ?? "");
   const currentServer = servers.find((s) => s.id === currentId);
+
+  // 回退选中首服时写回共享层——否则离开本页后其他页仍认为没选实例
+  useEffect(() => {
+    if (currentId && currentId !== currentServerId) {
+      setCurrentServerId(currentId);
+    }
+  }, [currentId, currentServerId, setCurrentServerId]);
 
   // ── SteamCMD 状态(由 SteamCmdCard 通过 onStatusChange 回流) ──
   const [steamCmd, setSteamCmd] = useState<SteamCmdStatus | null>(null);
@@ -109,8 +115,9 @@ export function ServerSetupPage() {
     }
   };
 
-  // ── 当前 ServerID 的启动命令 ──
+  // ── 当前 ServerID 的配置命令原始文本 ──
   const [commands, setCommands] = useState("");
+  const [commandsMtime, setCommandsMtime] = useState(0);
 
   const fetchSteamCmd = useCallback(async () => {
     try {
@@ -126,11 +133,13 @@ export function ServerSetupPage() {
   const fetchCommands = useCallback(async (id: string) => {
     try {
       const res = await apiClient.get<{ data: ServerCommands }>(
-        `/servers/${id}/config/commands`,
+        `/servers/${id}/config/commands/raw`,
       );
-      setCommands(res.data.data?.commands ?? "");
+      setCommands(res.data.data?.content ?? "");
+      setCommandsMtime(res.data.data?.mtime ?? 0);
     } catch {
       setCommands("");
+      setCommandsMtime(0);
     }
   }, []);
 
@@ -255,7 +264,11 @@ export function ServerSetupPage() {
                 gamePort={currentServer.gamePort}
                 queryPort={currentServer.gamePort + 1}
                 commands={commands}
-                onCommandsSaved={setCommands}
+                commandsMtime={commandsMtime}
+                onCommandsSaved={(next, mtime) => {
+                  setCommands(next);
+                  setCommandsMtime(mtime);
+                }}
                 startCommand={currentServer.startCommand ?? ""}
               />
             ) : (

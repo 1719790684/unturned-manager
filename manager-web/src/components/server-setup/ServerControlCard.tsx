@@ -18,7 +18,8 @@ interface ServerControlCardProps {
   gamePort: number;
   queryPort?: number;
   commands: string;
-  onCommandsSaved?: (commands: string) => void;
+  commandsMtime?: number;
+  onCommandsSaved?: (commands: string, mtime: number) => void;
   /** U3DS 启动命令（ADR-0004 Phase 4）——持久化到 settings K-V */
   startCommand?: string;
   /** startCommand 持久化成功后的回调——父组件用于更新本地状态（可选） */
@@ -40,6 +41,7 @@ export function ServerControlCard({
   gamePort,
   queryPort,
   commands,
+  commandsMtime = 0,
   onCommandsSaved,
   startCommand = "",
   onStartCommandSaved,
@@ -101,11 +103,12 @@ export function ServerControlCard({
   const handleSaveCommands = async () => {
     setActionError(null);
     try {
-      await apiClient.put(`/servers/${serverId}/config/commands`, {
-        commands: draft,
-      });
+      const res = await apiClient.put<{ data: { mtime?: number } }>(
+        `/servers/${serverId}/config/commands/raw`,
+        { content: draft, expectedMtime: commandsMtime },
+      );
       toast.success("命令已保存");
-      onCommandsSaved?.(draft);
+      onCommandsSaved?.(draft, res.data?.data?.mtime ?? commandsMtime);
     } catch (e: unknown) {
       const msg = (
         e as { response?: { data?: { error?: { message?: string } } } }
@@ -264,10 +267,11 @@ export function ServerControlCard({
         open={commandsDialogOpen}
         serverId={serverId}
         currentCommands={commands}
+        commandsMtime={commandsMtime}
         onClose={() => setCommandsDialogOpen(false)}
-        onSaved={(next) => {
+        onSaved={(next, mtime) => {
           setDraft(next);
-          onCommandsSaved?.(next);
+          onCommandsSaved?.(next, mtime);
         }}
       />
 

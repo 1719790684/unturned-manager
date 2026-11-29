@@ -92,6 +92,12 @@ export const WriteWorkshopFileIdsSchema = z.object({
 
 // ─── Write payloads ─────────────────────────────────────
 
+/** Commands.dat 原始文本写入（服务器设置页行式编辑） */
+export const WriteCommandsRawSchema = z.object({
+  content: z.string().max(1_000_000, '命令内容过长'),
+  expectedMtime: z.number().nonnegative().optional(),
+});
+
 export const WriteCommandsDatSchema = z.object({
   known: z.record(z.string(), z.string()),
   unknown: z.record(z.string(), z.string()),

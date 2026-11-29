@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { IConfigService } from '@unturned-manager/shared';
 import {
   WriteCommandsDatSchema,
+  WriteCommandsRawSchema,
   WriteConfigTxtSchema,
   WriteWorkshopFileIdsSchema,
 } from '@unturned-manager/shared';
@@ -20,6 +21,30 @@ export function createConfigRouter(configService: IConfigService): Router {
     asyncHandler(async (req, res) => {
       const data = await configService.readCommandsDat(req.params.id as never);
       res.json({ data });
+    }),
+  );
+
+  // Commands.dat 原始文本（服务器设置页的行式编辑——与结构化接口是两回事）
+  router.get(
+    '/:id/config/commands/raw',
+    asyncHandler(async (req, res) => {
+      const data = await configService.readCommandsRaw(req.params.id as never);
+      res.json({ data });
+    }),
+  );
+
+  router.put(
+    '/:id/config/commands/raw',
+    validate(WriteCommandsRawSchema),
+    asyncHandler(async (req, res) => {
+      const body = req.body as { content: string; expectedMtime?: number };
+      await configService.writeCommandsRaw(
+        req.params.id as never,
+        body.content,
+        body.expectedMtime,
+      );
+      const { mtime } = await configService.readCommandsRaw(req.params.id as never);
+      res.json({ data: { message: '命令已保存', mtime } });
     }),
   );
 
