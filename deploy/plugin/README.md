@@ -1,64 +1,44 @@
-# 玩家数据桥接插件（实验性）
+# 玩家数据桥接插件（已部署）
 
-这个目录是**服务端插件源码**，目的是把玩家游戏内数据（位置、状态、背包、领地）写入快照文件，供 Web 面板的玩家详情页读取。
+把玩家游戏内状态写入快照文件，供 Web 面板的玩家详情页读取。**不监听端口、不执行外部命令**，所有游戏对象访问都在 Unity 主线程。
 
-## 当前状态：未验证，请勿直接安装
+## 状态：已编译、已安装、已验证
 
-在服务器上实测编译时，当前 Unturned 3.x 版本的 API 与常见教程中的旧版差异很大，源码尚未完全适配：
+- 已安装到实例：`Servers/zhoubaiTest001/Rocket/Plugins/UnturnedManager.PanelBridge.dll`
+- 快照路径：`Servers/<实例>/Rocket/PluginData/players.json`，每 3 秒更新
+- 已实测：面板发放 5 个绷带（ID 95）后，背包快照从 0 件变为 5 件，状态/位置/朝向均正常
 
-- `UnturnedPlayer.AllPlayers` 在新版中不存在
-- `PlayerInventory.items` 由单页改为 `Items[]` 数组，`getItem` 签名不同
-- `StructureManager.structures` / `BarricadeManager.barricades` 字段已变更
-- `Rocket.Logging` 命名空间位置不同
-- SteamID 类型 `CSteamID` 需要额外程序集引用
+## 提供的数据
 
-因此这个插件**没有被安装到正在运行的服务端**，也不会随面板升级自动启用。
+| 字段 | 来源 | 说明 |
+|---|---|---|
+| name / character | SteamName / CharacterName | Steam 昵称与角色名 |
+| position | `UnturnedPlayer.Position` / `Rotation` | X/Y/Z 坐标、朝向、地图名 |
+| vitals | `Health/Hunger/Thirst/Infection/Broken` | 生命、饥饿、口渴、感染、骨折 |
+| inventory | `PlayerInventory.getItemCount/getItem` | 遍历 8 个背包页，含物品 ID、数量、所在页 |
+| territory | `StructureManager.regions` / `BarricadeManager.regions` | **全图**建筑/路障总数（见下方限制） |
 
-## Web 端已就绪的部分
+## 已知限制
 
-即使没有插件，以下功能已经可用：
+- **玩家第一人称画面无法获取**：headless 服务端没有 GPU 与渲染管线，无法截图。面板提供的是基于坐标与朝向的方位图 + 罗盘。
+- **领地是全区统计**：owner 信息在 internal `BarricadeData` 上，C# 插件无法直接读取，因此退化为全图建筑/路障总数，面板已标注。若需要精确到玩家个人的领地，需要反射访问 internal 字段（有版本兼容风险）。
+- 物品名称不在快照里：插件只输出物品 ID，Web 端用图鉴匹配名称。图鉴未收录的物品显示编号。
 
-- 玩家列表（在线玩家、管理员/黑名单状态）
-- **发放物资**（按分类浏览物资图鉴、自定义编号、数量）
-- 详情面板的数据接口与展示组件（等插件数据就绪后自动显示）
+## 重新编译
 
-Web 面板读取快照的路径约定为：
+在装有服务端与 mono-devel 的机器上：
 
-```
-Servers/<实例ID>/Rocket/PluginData/players.json
-```
-
-快照格式：
-
-```json
-{
-  "generatedAt": "2026-11-30T00:00:00.000Z",
-  "players": [
-    {
-      "steamId": "76561198...",
-      "name": "玩家名",
-      "character": "角色名",
-      "position": { "x": 0, "y": 0, "z": 0, "yaw": 0, "map": "PEI" },
-      "vitals": { "health": 100, "hunger": 90, "thirst": 80, "infection": 0, "broken": false },
-      "inventory": [{ "itemId": 22, "amount": 5, "name": "绷带" }],
-      "territory": { "structureCount": 0, "barricadeCount": 0 },
-      "playtimeSeconds": 0
-    }
-  ]
-}
+```bash
+INSTALL_DIR=/opt/unturned ./build.sh
 ```
 
-快照超过 30 秒会被视为过期，面板显示"需要安装数据插件"的提示。
+编译需要引用：Assembly-CSharp、UnityEngine、UnityEngine.CoreModule、netstandard、com.rlabrecque.steamworks.net、Rocket.API/Core/Unturned。
 
-## 适配建议
+## 安装步骤
 
-如果要继续完成插件，建议按这个顺序：
+1. 停服
+2. 复制 DLL 到 `<实例>/Rocket/Plugins/`
+3. 启动服务端，日志出现 `[PanelBridge] 已加载` 即成功
+4. 面板玩家页会自动读取快照；插件未加载时显示"需要安装数据插件"
 
-1. 用 `monodis --method <程序集>` 反射确认当前版本的真实 API 签名
-2. 先做一个最小插件：只写固定的测试 JSON，确认能编译、加载、写文件
-3. 逐步加玩家集合遍历、状态读取
-4. 最后加背包和领地（这两处 API 变化最大）
-
-编译命令见 `build.sh`，需要在装有服务端和 mono-devel 的机器上执行。
-
-**警告**：插件加载失败会导致服务端启动异常。请务必在测试实例上验证后再用于正式服。
+**警告**：插件加载失败会影响服务端启动。更新前请先备份当前 DLL。

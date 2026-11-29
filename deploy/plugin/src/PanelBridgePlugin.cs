@@ -68,14 +68,14 @@ namespace UnturnedManager.PanelBridge
         {
             try
             {
-                var root = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "Servers");
-                if (!System.IO.Directory.Exists(root)) return null;
-                return System.IO.Directory.GetDirectories(root)
-                    .Select(d => new { Dir = d, Cmd = System.IO.Path.Combine(d, "Server", "Commands.dat") })
-                    .Where(x => System.IO.File.Exists(x.Cmd))
-                    .OrderByDescending(x => File.GetLastWriteTimeUtc(x.Cmd))
-                    .Select(x => x.Dir)
-                    .FirstOrDefault();
+                // Rocket 插件工作目录是 <实例>/Rocket，向上找含 Server/Commands.dat 的实例目录
+                var dir = new System.IO.DirectoryInfo(System.IO.Directory.GetCurrentDirectory());
+                for (int i = 0; i < 5 && dir != null; i++, dir = dir.Parent)
+                {
+                    if (System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "Server", "Commands.dat")))
+                        return dir.FullName;
+                }
+                return null;
             }
             catch { return null; }
         }

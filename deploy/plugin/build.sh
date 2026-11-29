@@ -32,9 +32,11 @@ printf '[编译] 正在编译插件…\n'
 
 mcs -target:library \
   -out:"$OUTPUT/UnturnedManager.PanelBridge.dll" \
+  -r:"$MANAGED/netstandard.dll" \
   -r:"$MANAGED/Assembly-CSharp.dll" \
   -r:"$MANAGED/UnityEngine.dll" \
   -r:"$MANAGED/UnityEngine.CoreModule.dll" \
+  -r:"$MANAGED/com.rlabrecque.steamworks.net.dll" \
   -r:"$ROCKET_MOD/Rocket.API.dll" \
   -r:"$ROCKET_MOD/Rocket.Core.dll" \
   -r:"$ROCKET_MOD/Rocket.Unturned.dll" \
