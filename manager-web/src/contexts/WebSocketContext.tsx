@@ -49,10 +49,10 @@ export interface WsRequestResult<T = unknown> {
 
 /** fire-and-forget 上行消息（当前仅终端原始输入；subscribe 由 Provider 自己管理） */
 export interface WsSendMessage {
-  type: "terminal_input";
+  type: "terminal_input" | "console_replay";
   serverId: string;
-  /** 原始输入字节（xterm onData 给的字符 / 回车 / 控制序列） */
-  data: string;
+  /** 原始输入字节（xterm onData 给的字符 / 回车 / 控制序列）；console_replay 不需要 */
+  data?: string;
 }
 
 interface WebSocketContextValue {

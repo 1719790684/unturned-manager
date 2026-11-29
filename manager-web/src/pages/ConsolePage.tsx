@@ -106,6 +106,7 @@ function ConsoleContent({ serverId }: { serverId: string }) {
     sendTerminalInput,
     save,
     shutdown,
+    replay,
   } = useConsole(serverId, {
     onChunk: (chunk) => termRef.current?.write(chunk),
     onLine: (line) => termRef.current?.write(line),
@@ -416,6 +417,8 @@ function ConsoleContent({ serverId }: { serverId: string }) {
         <Terminal
           onReady={(term) => {
             termRef.current = term;
+            // xterm 就绪后再要历史——保证回灌消息到达时有 sink 接收
+            replay();
           }}
           onInput={sendTerminalInput}
           connected={connected}

@@ -36,6 +36,8 @@ interface UseConsoleReturn {
   shutdown: (delaySeconds: number, reason?: string) => Promise<WsRequestResult>;
   /** 关闭控制台进程（ACK 语义）——服务端进程被终止且不自动存档。 */
   closeTerminal: () => Promise<WsRequestResult>;
+  /** 请求服务端重发历史输出——在 xterm 就绪后调用，确保回灌有 sink 接收 */
+  replay: () => void;
 }
 
 const COMMAND_HISTORY_MAX = 50;
@@ -88,6 +90,7 @@ export function useConsole(
       const line = typeof msg.line === "string" ? msg.line : "";
       if (line) sinks.onLine?.(line);
     });
+
     return () => {
       offOutput();
       offLine();
@@ -136,6 +139,10 @@ export function useConsole(
     [serverId, send],
   );
 
+  const replay = useCallback(() => {
+    send({ type: "console_replay", serverId });
+  }, [send, serverId]);
+
   // ACK 语义操作（ws-wrapper-design §2.5）
 
   const save = useCallback(
@@ -166,6 +173,7 @@ export function useConsole(
     save,
     shutdown,
     closeTerminal,
+    replay,
   };
 }
 

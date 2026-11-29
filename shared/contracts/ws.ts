@@ -23,6 +23,15 @@ export type ClientWsMessage =
       /** 原始输入字节（xterm onData 给的就是用户敲的字符 / 回车 / 控制序列） */
       data: string;
     }
+  | {
+      /**
+       * 请求服务端重发某个实例的历史控制台输出。
+       * 进入控制台页面时调用——初始 subscribe 的回灌发生在页面挂载之前，
+       * 当时没有 sink 接收，消息会丢失，所以需要主动再要一次。
+       */
+      type: "console_replay";
+      serverId: ServerId;
+    }
   | ClientWsRequestMessage;
 
 /**

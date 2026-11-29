@@ -45,6 +45,8 @@ class WsBroadcaster implements IBroadcaster {
   // 请求-应答处理器注册表（消息 type → 业务处理器）。
   // 组合根启动时一次性注册；运行期收到未注册类型 → 回 unsupported_request ack。
   private requestHandlers = new Map<string, WsRequestHandler>();
+  /** 内存 buffer 为空时从日志文件补历史（面板重启后 buffer 丢失） */
+  private historyProvider: ((serverId: ServerId) => Promise<string[]>) | null = null;
 
   /**
    * 注册请求-应答处理器。
@@ -58,7 +60,9 @@ class WsBroadcaster implements IBroadcaster {
     server: Server,
     authService: AuthService,
     ptyManager?: IPtyManager,
+    historyProvider?: (serverId: ServerId) => Promise<string[]>,
   ): void {
+    this.historyProvider = historyProvider ?? null;
     this.wss = new WebSocketServer({
       server,
       verifyClient: (info, cb) => {
@@ -122,7 +126,7 @@ class WsBroadcaster implements IBroadcaster {
         }
       }, SUBSCRIBE_TIMEOUT_MS);
 
-      ws.on("message", (raw) => {
+      ws.on("message", async (raw) => {
         try {
           const msg = JSON.parse(raw.toString()) as ClientWsMessage;
           if ((msg as { type: string }).type === "ping") {
@@ -175,6 +179,38 @@ class WsBroadcaster implements IBroadcaster {
                   for (const evt of buffered) {
                     ws.send(JSON.stringify(evt));
                   }
+                }
+              }
+            }
+          } else if (msg.type === "console_replay") {
+            // 进入控制台页面时重发历史—— subscribe 的回灌发生在页面挂载前，
+            // 那批消息当时无人接收；这里按需再发一次，避免终端空白。
+            const serverId = msg.serverId as ServerId;
+            if (serverId && ws.readyState === WebSocket.OPEN) {
+              const buffered = consoleLineBuffer.get(serverId);
+              if (buffered && buffered.length > 0) {
+                for (const evt of buffered) ws.send(JSON.stringify(evt));
+                logger.debug(
+                  { serverId, lines: buffered.length },
+                  '控制台历史输出已重发（内存缓冲）',
+                );
+              } else if (this.historyProvider) {
+                // 面板重启后内存缓冲为空——从磁盘日志文件补历史，避免终端空白
+                try {
+                  const lines = await this.historyProvider(serverId);
+                  for (const line of lines) {
+                    ws.send(JSON.stringify({
+                      type: 'console_line',
+                      serverId,
+                      line: line.endsWith('\n') ? line : line + '\n',
+                    }));
+                  }
+                  logger.debug(
+                    { serverId, lines: lines.length },
+                    '控制台历史输出已重发（日志文件）',
+                  );
+                } catch (err) {
+                  logger.error({ err, serverId }, '控制台历史日志读取失败');
                 }
               }
             }

@@ -182,6 +182,15 @@ wsBroadcaster.init(
   container.authService as import("./modules/auth/AuthService.js").AuthService,
   // terminal_input 事件需要 ptyManager 写 PTY stdin（ADR-0004）
   container.ptyManager,
+  // 控制台页面进入时，若内存缓冲为空（面板刚重启）从磁盘日志补历史
+  async (serverId) => {
+    const view = await container.logCenterService.read({
+      category: 'game',
+      serverId,
+      tailLines: 200,
+    });
+    return view.lines.map((l) => l.text);
+  },
 );
 
 // ─── 前端静态托管（生产构建 + BrowserRouter SPA fallback）───
