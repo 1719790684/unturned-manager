@@ -136,7 +136,7 @@ function LdmContent({ serverId }: { serverId: string }) {
         />
       )}
       {activeTab === "permissions" && (
-        <PermissionsTab onDirtyChange={setPermissionsDirty} />
+        <PermissionsTab serverId={serverId} onDirtyChange={setPermissionsDirty} />
       )}
     </div>
   );
