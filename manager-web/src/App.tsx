@@ -15,6 +15,7 @@ import { SettingsPage } from "./pages/SettingsPage.js";
 import { LdmPage } from "./pages/LdmPage.js";
 import { PlayersPage } from "./pages/PlayersPage.js";
 import { BackupsPage } from "./pages/BackupsPage.js";
+import { LogsPage } from "./pages/LogsPage.js";
 import { Toaster } from "./components/ui/sonner.js";
 
 /**
@@ -88,6 +89,7 @@ function AppLayoutContent() {
               <Route path="/console" element={<ConsolePage />} />
               <Route path="/players" element={<PlayersPage />} />
               <Route path="/backups" element={<BackupsPage />} />
+              <Route path="/logs" element={<LogsPage />} />
               <Route path="/mods" element={<ModsPage />} />
               <Route path="/config/commands" element={<ConfigPage />} />
               <Route path="/ldm" element={<LdmPage />} />

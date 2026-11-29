@@ -40,6 +40,7 @@ import { createIncidentsRouter } from "./routes/incidents.js";
 import { createPlayersRouter } from "./routes/players.js";
 import { createBackupRouter } from "./routes/backup.js";
 import { createScheduledTasksRouter } from "./routes/scheduledTasks.js";
+import { createLogCenterRouter } from "./routes/logCenter.js";
 import { createSystemRouter, createSystemDiagnosticsRouter } from "./routes/system.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { noCache } from "./middleware/noCache.js";
@@ -172,6 +173,8 @@ app.use("/api/servers/:id/players", createPlayersRouter(container.playerService)
 app.use("/api/servers/:id/backups", createBackupRouter(container.backupService));
 // 定时任务——按 ServerID 嵌套路由
 app.use("/api/servers/:id/scheduled-tasks", createScheduledTasksRouter(container.scheduledTaskService));
+// 日志中心——历史日志查看与搜索
+app.use("/api/logs", createLogCenterRouter(container.logCenterService));
 
 // WebSocket
 wsBroadcaster.init(

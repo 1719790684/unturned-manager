@@ -6,18 +6,10 @@ import type {
   IProcessSupervisor,
 } from '@unturned-manager/shared';
 import { logger } from '../../utils/logger.js';
+import { redactSecrets } from '../../utils/redact.js';
 import { resolveInstallDir } from '../server/pathResolver.js';
 
 // ─── 常量 ────────────────────────────────────────────────
-
-/** 凭证脱敏规则 */
-const REDACT_RULES: Array<[RegExp, string]> = [
-  [/7656119\d{10}:[^\s]+/g, 'SteamID:[REDACTED]'],
-  [/login\s+\S+/gi, 'login [REDACTED]'],
-  [/GSLT\s+\S+/gi, 'GSLT [REDACTED]'],
-  [/Login_Token\s+\S+/gi, 'Login_Token [REDACTED]'],
-  [/Password\s+\S+/gi, 'Password [REDACTED]'],
-];
 
 /** 单服务器最大广播速率（行/秒） */
 const MAX_LINES_PER_SEC = 100;
@@ -80,10 +72,7 @@ export class LogStreamer implements ILogStreamer {
   // ── 脱敏 + 广播 ───────────────────────────────────────
 
   private sanitize(line: string): string {
-    for (const [pattern, replacement] of REDACT_RULES) {
-      line = line.replace(pattern, replacement);
-    }
-    return line;
+    return redactSecrets(line);
   }
 
   private broadcastLine(

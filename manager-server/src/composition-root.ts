@@ -28,6 +28,7 @@ import {
   type IPlayerService,
   type IBackupService,
   type IScheduledTaskService,
+  type ILogCenterService,
 } from "@unturned-manager/shared";
 
 import { config } from "./config.js";
@@ -64,6 +65,7 @@ import { SystemInfoService } from "./modules/system/SystemInfoService.js";
 import { PlayerService } from "./modules/players/PlayerService.js";
 import { BackupService } from "./modules/backup/BackupService.js";
 import { ScheduledTaskService } from "./modules/scheduledTasks/ScheduledTaskService.js";
+import { LogCenterService } from "./modules/logs/LogCenterService.js";
 import { wsBroadcaster } from "./ws/gateway.js";
 
 // ─── Container ────────────────────────────────────────
@@ -87,6 +89,7 @@ export interface AppContainer {
   playerService: IPlayerService;
   backupService: IBackupService;
   scheduledTaskService: IScheduledTaskService;
+  logCenterService: ILogCenterService;
   // LDM（Mod 框架）——3 模块 + 1 个 reader（独立于 PtyManager/RocketRuntimeReader）
   ldmVersionReader: LdmAssemblyVersionReader;
   ldmDiscovery: ILdmDiscoveryService;
@@ -164,6 +167,7 @@ export function buildContainer(db: Database.Database): AppContainer {
   const playerService = new PlayerService(ptyManager, serverManager);
   const backupService = new BackupService(serverManager);
   const scheduledTaskService = new ScheduledTaskService(db, serverManager, ptyManager, backupService);
+  const logCenterService = new LogCenterService();
 
   // AuthService
   const authService = new AuthService(db);
@@ -346,6 +350,7 @@ export function buildContainer(db: Database.Database): AppContainer {
     playerService,
     backupService,
     scheduledTaskService,
+    logCenterService,
     ldmVersionReader,
     ldmDiscovery,
     ldmCommands,

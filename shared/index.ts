@@ -49,6 +49,12 @@ export type {
   ScheduledTaskInput,
 } from "./contracts/scheduledTasks.js";
 export type {
+  ILogCenterService,
+  LogCategory,
+  LogLine,
+  LogViewResponse,
+} from "./contracts/logCenter.js";
+export type {
   IPlayerService,
   PlayerInfo,
   PlayersResponse,
