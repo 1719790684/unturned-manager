@@ -11,6 +11,7 @@ import {
   Puzzle,
   User,
   LogOut,
+  Archive,
 } from "lucide-react";
 import { ServerSelector } from "./ServerSelector.js";
 import { useOptionalAuth } from "../../contexts/AuthContext.js";
@@ -26,6 +27,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/", icon: LayoutDashboard, label: "仪表盘" },
   { to: "/console", icon: Terminal, label: "控制台" },
   { to: "/players", icon: User, label: "玩家" },
+  { to: "/backups", icon: Archive, label: "存档备份" },
   { to: "/config/commands", icon: Settings, label: "配置" },
   { to: "/mods", icon: Package, label: "模组" },
   // { to: "/ldm", icon: Puzzle, label: "Mod 框架" },        // 未完成，临时隐藏

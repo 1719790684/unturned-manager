@@ -36,7 +36,13 @@ export type {
   WritableFileStream,
   PanelDirectoryResult,
 } from "./contracts/files.js";
-export type { IAuthService, JwtPayload } from "./contracts/auth.js";
+export type { IAuthService, JwtPayload, TokenType } from "./contracts/auth.js";
+export type {
+  IBackupService,
+  BackupSummary,
+  BackupListResponse,
+  BackupActionResult,
+} from "./contracts/backup.js";
 export type {
   IPlayerService,
   PlayerInfo,

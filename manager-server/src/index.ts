@@ -38,6 +38,7 @@ import { createItemsRouter } from "./routes/items.js";
 import { createMetricsRouter } from "./routes/metrics.js";
 import { createIncidentsRouter } from "./routes/incidents.js";
 import { createPlayersRouter } from "./routes/players.js";
+import { createBackupRouter } from "./routes/backup.js";
 import { createSystemRouter, createSystemDiagnosticsRouter } from "./routes/system.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { noCache } from "./middleware/noCache.js";
@@ -165,6 +166,8 @@ app.use(
 );
 // 玩家列表与管理——按 ServerID 嵌套路由
 app.use("/api/servers/:id/players", createPlayersRouter(container.playerService));
+// 存档备份与回滚——按 ServerID 嵌套路由
+app.use("/api/servers/:id/backups", createBackupRouter(container.backupService));
 
 // WebSocket
 wsBroadcaster.init(

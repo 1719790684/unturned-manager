@@ -26,6 +26,7 @@ import {
   type IIncidentsService,
   type ISystemInfoService,
   type IPlayerService,
+  type IBackupService,
 } from "@unturned-manager/shared";
 
 import { config } from "./config.js";
@@ -60,6 +61,7 @@ import { MetricsService } from "./modules/metrics/MetricsService.js";
 import { IncidentsService } from "./modules/incidents/IncidentsService.js";
 import { SystemInfoService } from "./modules/system/SystemInfoService.js";
 import { PlayerService } from "./modules/players/PlayerService.js";
+import { BackupService } from "./modules/backup/BackupService.js";
 import { wsBroadcaster } from "./ws/gateway.js";
 
 // ─── Container ────────────────────────────────────────
@@ -81,6 +83,7 @@ export interface AppContainer {
   sessionManager: ISessionManager;
   u3dsStatus: IU3dsStatusProvider;
   playerService: IPlayerService;
+  backupService: IBackupService;
   // LDM（Mod 框架）——3 模块 + 1 个 reader（独立于 PtyManager/RocketRuntimeReader）
   ldmVersionReader: LdmAssemblyVersionReader;
   ldmDiscovery: ILdmDiscoveryService;
@@ -156,6 +159,7 @@ export function buildContainer(db: Database.Database): AppContainer {
 
   // 玩家服务——依赖 serverManager（已在上方赋值）+ ptyManager（下发管理命令）
   const playerService = new PlayerService(ptyManager, serverManager);
+  const backupService = new BackupService(serverManager);
 
   // AuthService
   const authService = new AuthService(db);
@@ -336,6 +340,7 @@ export function buildContainer(db: Database.Database): AppContainer {
     sessionManager,
     u3dsStatus,
     playerService,
+    backupService,
     ldmVersionReader,
     ldmDiscovery,
     ldmCommands,

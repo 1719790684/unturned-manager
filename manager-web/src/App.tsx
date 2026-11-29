@@ -14,6 +14,7 @@ import { ServerSetupPage } from "./pages/ServerSetupPage.js";
 import { SettingsPage } from "./pages/SettingsPage.js";
 import { LdmPage } from "./pages/LdmPage.js";
 import { PlayersPage } from "./pages/PlayersPage.js";
+import { BackupsPage } from "./pages/BackupsPage.js";
 import { Toaster } from "./components/ui/sonner.js";
 
 /**
@@ -86,6 +87,7 @@ function AppLayoutContent() {
               {/* 实例类路由——纯路径；实例标识由 CurrentServerProvider 承载 */}
               <Route path="/console" element={<ConsolePage />} />
               <Route path="/players" element={<PlayersPage />} />
+              <Route path="/backups" element={<BackupsPage />} />
               <Route path="/mods" element={<ModsPage />} />
               <Route path="/config/commands" element={<ConfigPage />} />
               <Route path="/ldm" element={<LdmPage />} />
