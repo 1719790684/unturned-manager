@@ -6,7 +6,11 @@ import { authenticateToken } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 
-const BackupIdSchema = z.object({ backupId: z.string().min(1) });
+// params 含挂载点的实例 id 与路由内的 backupId——两者都要保留，避免 validate 净化时丢字段
+const BackupIdSchema = z.object({
+  id: z.string().regex(/^[A-Za-z0-9_-]+$/),
+  backupId: z.string().min(1),
+});
 const CreateBackupSchema = z.object({ label: z.string().max(30).optional() });
 
 export function createBackupRouter(backupService: IBackupService): Router {
