@@ -26,6 +26,8 @@ const execFileAsync = promisify(execFile);
 /** Steam 库布局常量——U3dsStatusProvider 也有，颗粒度最小暂不抽 utils */
 const STEAMAPPS_DIR = "steamapps";
 const APP_MANIFEST_PREFIX = "appmanifest_";
+/** SteamCMD  depot manifest 缓存目录（相对 Steam 用户数据根目录） */
+const DEPOT_CACHE_DIR = path.join("Steam", "depotcache");
 
 /** execFile 注入点类型（测试替身用） */
 export type ExecFileAdapter = (
@@ -271,6 +273,7 @@ export class SteamCmdManager implements ISteamCmdManager {
     const scriptContent = [
       "@ShutdownOnFailedCommand 1",
       "@NoPromptForPassword 1",
+      "@bClientTryRequestManifestWithoutCode 1",
       `force_install_dir "${installDir}"`,
       "login anonymous",
       `app_update ${STEAM_APP_IDS.U3DS_SERVER}`, // 首次安装：去掉 validate
@@ -430,6 +433,79 @@ export class SteamCmdManager implements ISteamCmdManager {
         "SteamCmdManager.readLocalBuildId: VDF 解析失败",
       );
       return null;
+    }
+  }
+
+  /**
+   * 修复「app state 0x6 / Access Denied」更新故障。
+   *
+   * 成因：SteamCMD 更新已安装版本时，需要旧版本的 depot manifest 做增量对比；
+   * 这些 manifest 缓存在 `<home>/Steam/depotcache`，容器重建后会丢失。
+   * 匿名登录只能拿到当前分支 manifest 的请求码，缓存缺失时请求旧 manifest
+   * 就被拒绝（Access Denied），更新以 state 0x6 失败。
+   *
+   * 处理：若 appmanifest 记录的任一 depot manifest 在缓存中不存在，
+   * 把 appmanifest 改名备份，让 SteamCMD 重新全量验证并建立缓存。
+   * 缓存完好时不做任何改动，避免每次更新都全量校验的开销。
+   */
+  private async repairStaleDepotCache(
+    installDir: string,
+    homeDir: string = os.homedir(),
+  ): Promise<void> {
+    const manifestPath = path.join(
+      installDir,
+      STEAMAPPS_DIR,
+      `${APP_MANIFEST_PREFIX}${STEAM_APP_IDS.U3DS_SERVER}.acf`,
+    );
+    let raw: string;
+    try {
+      raw = await fs.promises.readFile(manifestPath, "utf8");
+    } catch {
+      return; // 未安装或读不到——首次安装场景，无需修复
+    }
+
+    let depotManifests: string[];
+    try {
+      const parsed = parseVdf(raw);
+      const rootKey = Object.keys(parsed)[0];
+      const root = rootKey ? (parsed[rootKey] as Record<string, unknown>) : undefined;
+      const installedDepots = root?.["installed_depots"];
+      if (!installedDepots || typeof installedDepots !== "object") return;
+      depotManifests = Object.values(installedDepots as Record<string, unknown>)
+        .map((depot) => {
+          if (!depot || typeof depot !== "object") return undefined;
+          const m = (depot as Record<string, unknown>)["manifest"];
+          return typeof m === "string" && m ? m : undefined;
+        })
+        .filter((m): m is string => !!m);
+    } catch {
+      return; // 解析失败交给 SteamCMD 自己处理
+    }
+    if (depotManifests.length === 0) return;
+
+    const cacheDir = path.join(homeDir, DEPOT_CACHE_DIR);
+    let cached: string[];
+    try {
+      cached = await fs.promises.readdir(cacheDir);
+    } catch {
+      cached = [];
+    }
+    const cachedIds = new Set(
+      cached.map((f) => f.replace(/\.manifest$/, "").split("_").pop() ?? ""),
+    );
+
+    const missing = depotManifests.filter((m) => !cachedIds.has(m));
+    if (missing.length === 0) return;
+
+    const backupPath = `${manifestPath}.denied-${Date.now()}`;
+    try {
+      await fs.promises.rename(manifestPath, backupPath);
+      logger.warn(
+        { installDir, missingCount: missing.length, backupPath },
+        "SteamCmdManager: depot manifest 缓存缺失，已备份 appmanifest 以触发全量验证",
+      );
+    } catch (err) {
+      logger.warn({ err, manifestPath }, "SteamCmdManager: 备份 appmanifest 失败");
     }
   }
 
@@ -596,10 +672,15 @@ export class SteamCmdManager implements ISteamCmdManager {
     this.activeJobs.add(lockKey);
     const jobId = `steamcmd-update-${installDir}`;
 
+    // 修复缓存丢失导致的 Access Denied（容器重建后常见）
+    await this.repairStaleDepotCache(installDir);
+
     // runscript + spawn（与 installU3DS 同形态）
     const scriptContent = [
       "@ShutdownOnFailedCommand 1",
       "@NoPromptForPassword 1",
+      // 无请求码时也尝试取 manifest——缓存缺失时的兜底（Valheim 官方镜像同款）
+      "@bClientTryRequestManifestWithoutCode 1",
       `force_install_dir "${installDir}"`,
       "login anonymous",
       `app_update ${STEAM_APP_IDS.U3DS_SERVER} validate`,

@@ -38,3 +38,5 @@ services:
       - ./data:/data
       - ./opt/unturned:/opt/unturned
       - ./steamcmd:/opt/steamcmd
+      # SteamCMD depot manifest 缓存——容器重建后保留，避免匿名更新报 state 0x6 / Access Denied
+      - ./data/steamcmd-depotcache:/root/Steam/depotcache
