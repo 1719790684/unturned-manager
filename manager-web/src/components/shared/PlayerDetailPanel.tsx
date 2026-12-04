@@ -215,7 +215,13 @@ const PAGE_LABELS: Record<number, string> = {
 };
 
 /** 背包格子视图——按页绘制网格，不同物品不同颜色，图例显示物品名称 */
-function InventoryGrid({ pages }: { pages: InventoryPage[] }) {
+function InventoryGrid({
+  pages,
+  onSelectItem,
+}: {
+  pages: InventoryPage[];
+  onSelectItem?: (item: InventoryPage['items'][number], page: number) => void;
+}) {
   const [activePage, setActivePage] = useState(pages[0]?.page ?? 0);
   const page = pages.find((p) => p.page === activePage) ?? pages[0];
   // 未穿戴的衣物页宽高为 0——显示提示而不是让整个模块消失
@@ -278,16 +284,19 @@ function InventoryGrid({ pages }: { pages: InventoryPage[] }) {
               const it = cell.itemIndex >= 0 ? page.items[cell.itemIndex] : undefined;
               const color = it ? colorOf(cell.itemIndex) : undefined;
               return (
-                <div key={`${cell.x}-${cell.y}`}
-                  title={it ? `${nameOf(it.itemId)} ×${it.amount}（${cell.x},${cell.y}）` : `空格（${cell.x},${cell.y}）`}
-                  className="flex aspect-square items-center justify-center rounded text-[9px] font-mono"
+                <button key={`${cell.x}-${cell.y}`} type="button"
+                  disabled={!it || !onSelectItem}
+                  onClick={() => it && onSelectItem?.(it, page.page)}
+                  title={it ? `${nameOf(it.itemId)} ×${it.amount}（${cell.x},${cell.y}）· 点击操作` : `空格（${cell.x},${cell.y}）`}
+                  className={`flex aspect-square items-center justify-center rounded text-[9px] font-mono ${it && onSelectItem ? 'hover:brightness-125' : ''}`}
                   style={{
                     backgroundColor: color ? `${color}33` : '#1E293B',
                     border: `1px solid ${color ?? '#334155'}`,
                     color: color ?? '#475569',
+                    cursor: it && onSelectItem ? 'pointer' : 'default',
                   }}>
                   {it ? '▣' : '·'}
-                </div>
+                </button>
               );
             })}
           </div>
@@ -295,12 +304,16 @@ function InventoryGrid({ pages }: { pages: InventoryPage[] }) {
           {page.items.length > 0 && (
             <div className="mt-2 space-y-1 border-t border-slate-700 pt-2">
               {page.items.map((it, i) => (
-                <div key={`${it.itemId}-${i}`} className="flex items-center gap-2 text-[11px]">
+                <button key={`${it.itemId}-${i}`} type="button"
+                  disabled={!onSelectItem}
+                  onClick={() => onSelectItem?.(it, page.page)}
+                  title={onSelectItem ? '点击操作此物品' : undefined}
+                  className="flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-[11px] hover:bg-slate-800 disabled:cursor-default">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: colorOf(i) }} />
                   <span className="min-w-0 flex-1 truncate text-slate-300">{nameOf(it.itemId)}</span>
                   <span className="shrink-0 text-slate-500">×{it.amount}</span>
                   <span className="shrink-0 font-mono text-[10px] text-slate-600">({it.x},{it.y}) {it.sizeX}×{it.sizeY}</span>
-                </div>
+                </button>
               ))}
             </div>
           )}
@@ -347,6 +360,8 @@ export function PlayerDetailPanel({
   const [recycleTarget, setRecycleTarget] = useState<{ page: number; index: number; itemId: number } | null>(null);
   const [giveTarget, setGiveTarget] = useState<{ itemId: number } | null>(null);
   const [giveAmount, setGiveAmount] = useState(1);
+  /** 删除/回收二次确认——避免误点丢失物品 */
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const { position, vitals, inventory, territory, heldItem, clothing, inventoryPages } = detail;
   const playMinutes = Math.floor(detail.playtimeSeconds / 60);
   const gunsInBag = inventory.filter((e) => e.gun);
@@ -422,7 +437,16 @@ export function PlayerDetailPanel({
           {clothing && <ClothingCard clothing={clothing} />}
 
           {/* 背包格子视图 */}
-          {inventoryPages && inventoryPages.length > 0 && <InventoryGrid pages={inventoryPages} />}
+          {inventoryPages && inventoryPages.length > 0 && (
+            <InventoryGrid
+              pages={inventoryPages}
+              onSelectItem={onRecycle ? (it, pageNum) => {
+                setGiveTarget({ itemId: it.itemId });
+                setRecycleTarget({ page: pageNum, index: it.index, itemId: it.itemId });
+                setConfirmRemove(false);
+              } : undefined}
+            />
+          )}
 
           {/* 领地 */}
           <div className="rounded border border-slate-700 bg-slate-900/50 p-2.5">
@@ -507,13 +531,37 @@ export function PlayerDetailPanel({
             <Button size="sm" disabled={busy} onClick={() => { onGive?.(giveTarget.itemId, giveAmount); setGiveTarget(null); setRecycleTarget(null); }}>
               <Plus size={12} /> 再发放
             </Button>
-            {recycleTarget && (
-              <Button variant="destructive" size="sm" disabled={busy}
-                onClick={() => { onRecycle?.(recycleTarget.page, recycleTarget.index, recycleTarget.itemId); setGiveTarget(null); setRecycleTarget(null); }}>
-                <Trash2 size={12} /> 回收此件
-              </Button>
-            )}
           </div>
+
+          {recycleTarget && (
+            <div className="mt-3 border-t border-slate-700 pt-2">
+              <div className="mb-1.5 text-[10px] text-slate-500">从玩家身上移除此物品：</div>
+              {!confirmRemove ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="destructive" size="sm" disabled={busy}
+                    onClick={() => setConfirmRemove(true)}>
+                    <Trash2 size={12} /> 删除
+                  </Button>
+                  <Button variant="secondary" size="sm" disabled={busy}
+                    onClick={() => setConfirmRemove(true)}>
+                    <Boxes size={12} /> 回收
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] text-amber-400">确定移除？此操作不可恢复</span>
+                  <Button variant="destructive" size="sm" disabled={busy}
+                    onClick={() => {
+                      onRecycle?.(recycleTarget.page, recycleTarget.index, recycleTarget.itemId);
+                      setGiveTarget(null); setRecycleTarget(null); setConfirmRemove(false);
+                    }}>
+                    确认移除
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setConfirmRemove(false)}>取消</Button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

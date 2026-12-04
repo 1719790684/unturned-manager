@@ -647,9 +647,12 @@ namespace UnturnedManager.PanelBridge
                             }
                         }
                         catch { }
+                        // page/index 是删除/回收命令的定位键——必须给数字，
+                        // 前端只用 slot 字符串无法唯一定位到背包格子。
                         items.Add(string.Format(
-                            "{{\"itemId\":{0},\"amount\":{1},\"slot\":\"页{2}\",\"quality\":{3}{4}}}",
-                            item.item.id, item.item.amount, page, item.item.quality, detail));
+                            "{{\"itemId\":{0},\"amount\":{1},\"slot\":\"页{2}\",\"page\":{2},\"index\":{3},\"quality\":{4},\"x\":{5},\"y\":{6},\"sizeX\":{7},\"sizeY\":{8}{9}}}",
+                            item.item.id, item.item.amount, page, i, item.item.quality,
+                            item.x, item.y, item.size_x, item.size_y, detail));
                     }
                 }
             }

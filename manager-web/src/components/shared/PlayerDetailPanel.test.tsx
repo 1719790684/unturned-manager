@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { PlayerDetailPanel } from "./PlayerDetailPanel.js";
@@ -135,6 +135,34 @@ describe("PlayerDetailPanel 地图与手持物品", () => {
     fireEvent.click(screen.getByText("背心"));
     expect(screen.getByText(/背心未穿戴/)).toBeTruthy();
     expect(screen.getByText("主背包")).toBeTruthy();
+  });
+
+
+  it("点击格子物品可选删除或回收，二次确认后回调", () => {
+    const onRecycle = vi.fn();
+    const detail = makeDetail({
+      inventoryPages: [
+        { page: 2, width: 2, height: 1, items: [
+          { index: 3, x: 0, y: 0, sizeX: 1, sizeY: 1, itemId: 95, amount: 2 },
+        ] },
+      ],
+    });
+    openPanel(<PlayerDetailPanel detail={detail} mapInfo={mapInfo} onRecycle={onRecycle} />);
+
+    // 点击格子占用按钮（title 含"点击操作"）
+    const cell = screen.getByTitle(/绷带.*点击操作/);
+    fireEvent.click(cell);
+
+    // 出现删除与回收两个按钮
+    expect(screen.getByRole('button', { name: '删除' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '回收' })).toBeTruthy();
+
+    // 点回收 → 二次确认 → 确认移除
+    fireEvent.click(screen.getByRole('button', { name: '回收' }));
+    expect(screen.getByText(/确定移除/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '确认移除' }));
+
+    expect(onRecycle).toHaveBeenCalledWith(2, 3, 95);
   });
 
 });
