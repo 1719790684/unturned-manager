@@ -70,6 +70,10 @@ export type {
   InventoryEntry,
   PlayerPosition,
   PlayerTerritory,
+  MapInfo,
+  GunDetails,
+  GunAttachments,
+  HeldItem,
 } from "./contracts/playerDetails.js";
 export type { AuthSessionInfo, IAuthSessionService } from "./contracts/authSessions.js";
 export type { AuditCategory, AuditEntry, AuditQuery, IAuditService } from "./contracts/audit.js";

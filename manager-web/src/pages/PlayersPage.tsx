@@ -214,7 +214,7 @@ function PlayersContent({ serverId }: { serverId: string }) {
 
                   {details?.available && (() => {
                     const detail = details.players.find((d) => d.steamId === player.steamId);
-                    return detail ? <PlayerDetailPanel detail={detail} /> : null;
+                    return detail ? <PlayerDetailPanel detail={detail} mapInfo={details.mapInfo} /> : null;
                   })()}
 
                   {/* 操作按钮 */}

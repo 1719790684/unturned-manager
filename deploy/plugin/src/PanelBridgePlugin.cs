@@ -174,9 +174,11 @@ namespace UnturnedManager.PanelBridge
             try
             {
                 var sb = new StringBuilder();
+                // 地图元数据放顶层——所有玩家共享一张地图，避免每个玩家重复
                 sb.Append("{\"generatedAt\":\"")
                   .Append(DateTime.UtcNow.ToString("o"))
-                  .Append("\",\"players\":[");
+                  .Append("\",\"mapInfo\":").Append(BuildMapInfo())
+                  .Append(",\"players\":[");
 
                 var list = new List<string>();
                 foreach (var sp in Provider.clients)
@@ -219,9 +221,215 @@ namespace UnturnedManager.PanelBridge
             return string.Format(
                 "{{\"steamId\":\"{0}\",\"name\":\"{1}\",\"character\":\"{2}\"," +
                 "\"position\":{3},\"vitals\":{4},\"inventory\":{5},\"territory\":{6}," +
-                "\"playtimeSeconds\":0}}",
+                "\"playtimeSeconds\":0,\"heldItem\":{7}}}",
                 up.CSteamID.m_SteamID, Esc(up.SteamName), Esc(up.CharacterName),
-                position, vitals, BuildInventory(up), BuildTerritory(up));
+                position, vitals, BuildInventory(up), BuildTerritory(up),
+                BuildHeldItem(up));
+        }
+
+        /// <summary>
+        /// 地图元数据——地图名、尺寸、边界。前端据此把玩家坐标归一化到地图示意图上。
+        /// Level.size 是地图像素尺寸，Level.border 是边界宽度（ Unturned 地图坐标通常在 -size/2..size/2）。
+        /// </summary>
+        private static string BuildMapInfo()
+        {
+            string name = "", sizeText = "0", borderText = "0";
+            try
+            {
+                if (Level.info != null) name = Level.info.name ?? "";
+                sizeText = N(Level.size);
+                borderText = N(Level.border);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning("[PanelBridge] 读取地图信息失败：" + ex.Message);
+            }
+            return string.Format("{{\"name\":\"{0}\",\"size\":{1},\"border\":{2}}}",
+                Esc(name), sizeText, borderText);
+        }
+
+        /// <summary>
+        /// 手持物品详情——玩家当前装备的物品。若为枪械，导出枪械型号、弹药、开火模式、配件。
+        /// 通过 Player.equipment 读取；headless 下 useable 可能为 null，
+        /// 此时退回只报 itemID + 从 state 字节解析配件。
+        /// </summary>
+        private static string BuildHeldItem(UnturnedPlayer up)
+        {
+            try
+            {
+                var player = up.Player;
+                if (player == null || player.equipment == null) return "null";
+                var equip = player.equipment;
+                ushort itemId = equip.itemID;
+                if (itemId == 0) return "null";
+
+                // 物品名称（通过资产图鉴反查）
+                var asset = Assets.find(EAssetType.ITEM, itemId) as ItemAsset;
+                string itemName = asset == null ? "" : (asset.itemName ?? asset.FriendlyName ?? "");
+
+                var sb = new StringBuilder();
+                sb.Append("{\"itemId\":").Append(itemId)
+                  .Append(",\"name\":\"").Append(Esc(itemName)).Append('"');
+
+                bool isGun = asset is ItemGunAsset;
+                sb.Append(",\"isGun\":").Append(isGun ? "true" : "false");
+
+                if (isGun)
+                {
+                    var gunAsset = (ItemGunAsset)asset;
+                    sb.Append(",\"gun\":").Append(BuildGunDetails(equip, gunAsset));
+                }
+                sb.Append('}');
+                return sb.ToString();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning("[PanelBridge] 读取手持物品失败：" + ex.Message);
+                return "null";
+            }
+        }
+
+        /// <summary>
+        /// 枪械详情——从 equipment.state 字节解析配件 ID，从 useable 读取弹药/开火模式（若可用）。
+        /// Unturned 枪械 state 字节序（服务端权威）：
+        ///   [0..1] sightID, [2..3] tacticalID, [4..5] gripID, [6..7] barrelID, [8..9] magazineID（ushort 小端）
+        /// 弹药数在 state 尾部（每个已装弹匣 ushort），若 useable 可读则直接用 ammo 数组。
+        /// </summary>
+        private static string BuildGunDetails(PlayerEquipment equip, ItemGunAsset gunAsset)
+        {
+            var sb = new StringBuilder();
+            sb.Append('{');
+
+            // 枪械静态属性
+            sb.Append("\"ammoMin\":").Append(gunAsset.ammoMin)
+              .Append(",\"ammoMax\":").Append(gunAsset.ammoMax)
+              .Append(",\"firerate\":").Append(N(gunAsset.firerate));
+
+            // 开火模式 + 弹药：useable 的这些字段是 internal，用反射读取
+            string firemode = "unknown";
+            int ammoTotal = -1;
+            int ammoMagazine = -1;
+            try
+            {
+                var useable = equip.useable as UseableGun;
+                if (useable != null)
+                {
+                    try
+                    {
+                        var fm = ReadMember(useable, "firemode");
+                        if (fm != null) firemode = fm.ToString();
+                    }
+                    catch { }
+                    try
+                    {
+                        var ammo = ReadMember(useable, "ammo") as ushort[];
+                        if (ammo != null && ammo.Length > 0)
+                        {
+                            ammoMagazine = ammo[0];
+                            int total = 0;
+                            for (int i = 0; i < ammo.Length; i++) total += ammo[i];
+                            ammoTotal = total;
+                        }
+                    }
+                    catch { }
+                    try
+                    {
+                        var reloading = ReadMember(useable, "isReloading");
+                        var aiming = ReadMember(useable, "isAiming");
+                        sb.Append(",\"isReloading\":").Append(reloading is bool && (bool)reloading ? "true" : "false");
+                        sb.Append(",\"isAiming\":").Append(aiming is bool && (bool)aiming ? "true" : "false");
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            sb.Append(",\"firemode\":\"").Append(Esc(firemode)).Append('"')
+              .Append(",\"ammoTotal\":").Append(ammoTotal)
+              .Append(",\"ammoMagazine\":").Append(ammoMagazine);
+
+            // 配件：从 state 字节解析；不足 10 字节则用资产默认配件
+            // magazineID 是 internal，用公开方法 GetMagazineID() 读取
+            ushort sight = gunAsset.sightID, tactical = gunAsset.tacticalID,
+                   grip = gunAsset.gripID, barrel = gunAsset.barrelID;
+            ushort magazine = 0;
+            try
+            {
+                var getMag = typeof(ItemGunAsset).GetMethod("GetMagazineID",
+                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.InvokeMethod);
+                if (getMag != null)
+                {
+                    var m = getMag.Invoke(gunAsset, null);
+                    if (m is ushort) magazine = (ushort)m;
+                    else if (m != null) magazine = Convert.ToUInt16(m);
+                }
+            }
+            catch { }
+            try
+            {
+                byte[] state = equip.state;
+                if (state != null && state.Length >= 10)
+                {
+                    sight = BitConverter.ToUInt16(state, 0);
+                    tactical = BitConverter.ToUInt16(state, 2);
+                    grip = BitConverter.ToUInt16(state, 4);
+                    barrel = BitConverter.ToUInt16(state, 6);
+                    magazine = BitConverter.ToUInt16(state, 8);
+                }
+            }
+            catch { }
+            sb.Append(",\"attachments\":").Append(BuildAttachments(sight, tactical, grip, barrel, magazine));
+
+            sb.Append('}');
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// 读取对象成员（字段或属性），包括 internal/private——Unturned 很多运行时字段不公开。
+        /// </summary>
+        private static object ReadMember(object obj, string name)
+        {
+            if (obj == null) return null;
+            var type = obj.GetType();
+            const System.Reflection.BindingFlags flags =
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.FlattenHierarchy;
+            var field = type.GetField(name, flags);
+            if (field != null) return field.GetValue(obj);
+            var prop = type.GetProperty(name, flags);
+            if (prop != null) return prop.GetValue(obj, null);
+            return null;
+        }
+
+        /// <summary>背包中未装备枪械的详情——只有配件（无实时弹药/开火模式）。</summary>
+        private static string BuildGunFromState(ushort sight, ushort tactical, ushort grip, ushort barrel, ushort magazine)
+        {
+            return string.Format("{{\"attachments\":{0}}}",
+                BuildAttachments(sight, tactical, grip, barrel, magazine));
+        }
+
+        /// <summary>配件 ID + 名称（从服务端物品资产反查真实名称）。</summary>
+        private static string BuildAttachments(ushort sight, ushort tactical, ushort grip, ushort barrel, ushort magazine)
+        {
+            return string.Format(
+                "{{\"sight\":{0},\"sightName\":\"{1}\",\"tactical\":{2},\"tacticalName\":\"{3}\"," +
+                "\"grip\":{4},\"gripName\":\"{5}\",\"barrel\":{6},\"barrelName\":\"{7}\"," +
+                "\"magazine\":{8},\"magazineName\":\"{9}\"}}",
+                sight, Esc(AttachmentName(sight)), tactical, Esc(AttachmentName(tactical)),
+                grip, Esc(AttachmentName(grip)), barrel, Esc(AttachmentName(barrel)),
+                magazine, Esc(AttachmentName(magazine)));
+        }
+
+        private static string AttachmentName(ushort id)
+        {
+            if (id == 0) return "";
+            try
+            {
+                var asset = Assets.find(EAssetType.ITEM, id) as ItemAsset;
+                if (asset == null) return "";
+                return asset.itemName ?? asset.FriendlyName ?? "";
+            }
+            catch { return ""; }
         }
 
         /// <summary>遍历 8 个背包页（0=主背包，其余为衣物/装备栏）。</summary>
@@ -238,9 +446,24 @@ namespace UnturnedManager.PanelBridge
                     {
                         var item = inv.getItem(page, i);
                         if (item == null || item.item == null) continue;
+                        // 枪械类物品附配件详情（从 item.state 解析）
+                        string detail = "";
+                        try
+                        {
+                            var asset = Assets.find(EAssetType.ITEM, item.item.id) as ItemAsset;
+                            if (asset is ItemGunAsset && item.item.state != null && item.item.state.Length >= 10)
+                            {
+                                var st = item.item.state;
+                                detail = ",\"gun\":" + BuildGunFromState(
+                                    BitConverter.ToUInt16(st, 0), BitConverter.ToUInt16(st, 2),
+                                    BitConverter.ToUInt16(st, 4), BitConverter.ToUInt16(st, 6),
+                                    BitConverter.ToUInt16(st, 8));
+                            }
+                        }
+                        catch { }
                         items.Add(string.Format(
-                            "{{\"itemId\":{0},\"amount\":{1},\"slot\":\"页{2}\"}}",
-                            item.item.id, item.item.amount, page));
+                            "{{\"itemId\":{0},\"amount\":{1},\"slot\":\"页{2}\",\"quality\":{3}{4}}}",
+                            item.item.id, item.item.amount, page, item.item.quality, detail));
                     }
                 }
             }

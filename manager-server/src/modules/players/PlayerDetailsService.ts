@@ -4,6 +4,7 @@ import type {
   IPlayerDetailsService,
   PlayerDetail,
   PlayerDetailsResponse,
+  MapInfo,
   ServerId,
 } from '@unturned-manager/shared';
 import { config } from '../../config.js';
@@ -49,12 +50,21 @@ export class PlayerDetailsService implements IPlayerDetailsService {
       const parsed = JSON.parse(content) as {
         generatedAt?: string;
         players?: PlayerDetail[];
+        mapInfo?: MapInfo;
       };
       const players = Array.isArray(parsed.players) ? parsed.players : [];
+      // 兼容插件旧版：mapInfo 曾写在每个玩家对象内，新版本移到顶层。
+      // 顶层缺失时从第一个玩家对象回填，避免地图功能因插件未升级而失效。
+      let mapInfo = parsed.mapInfo;
+      if (!mapInfo && players.length > 0) {
+        const embedded = (players[0] as PlayerDetail & { mapInfo?: MapInfo }).mapInfo;
+        if (embedded) mapInfo = embedded;
+      }
       return {
         serverId,
         available: true,
         players,
+        mapInfo,
         note: parsed.generatedAt ? `数据更新于 ${parsed.generatedAt}` : undefined,
       };
     } catch {
