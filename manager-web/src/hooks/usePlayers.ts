@@ -23,7 +23,10 @@ export interface UsePlayersReturn {
   act: (
     steamId: string,
     action: PlayerAction,
-    opts?: { reason?: string; durationMinutes?: number; itemId?: number; amount?: number },
+    opts?: {
+      reason?: string; durationMinutes?: number; itemId?: number; amount?: number;
+      page?: number; index?: number; mode?: string;
+    },
   ) => Promise<string>;
   /** 命令执行中 */
   acting: boolean;
@@ -81,7 +84,10 @@ export function usePlayers(serverId: string): UsePlayersReturn {
     async (
       steamId: string,
       action: PlayerAction,
-      opts?: { reason?: string; durationMinutes?: number; itemId?: number; amount?: number },
+      opts?: {
+      reason?: string; durationMinutes?: number; itemId?: number; amount?: number;
+      page?: number; index?: number; mode?: string;
+    },
     ): Promise<string> => {
       setActing(true);
       try {
@@ -96,6 +102,9 @@ export function usePlayers(serverId: string): UsePlayersReturn {
             : {}),
           ...(opts?.itemId != null ? { itemId: opts.itemId } : {}),
           ...(opts?.amount != null ? { amount: opts.amount } : {}),
+          ...(opts?.page != null ? { page: opts.page } : {}),
+          ...(opts?.index != null ? { index: opts.index } : {}),
+          ...(opts?.mode ? { mode: opts.mode } : {}),
         });
         await refresh();
         return body.data.message;

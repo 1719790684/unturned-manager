@@ -90,6 +90,27 @@ function PlayersContent({ serverId }: { serverId: string }) {
     }
   };
 
+  const handleRecycle = async (steamId: string, page: number, index: number, itemId: number) => {
+    try {
+      const message = await act(steamId, "removeItem", { page, index, itemId });
+      toast.success(message);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "回收失败");
+    }
+  };
+
+  const handleGameMode = async (mode: string) => {
+    // 模式切换作用于整台服务器，用第一个在线玩家触发即可（仅管理员可见入口）
+    const admin = players.find((p) => p.isAdmin) ?? players[0];
+    if (!admin) return;
+    try {
+      const message = await act(admin.steamId, "setGameMode", { mode });
+      toast.success(message);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "模式切换失败");
+    }
+  };
+
   const confirmMeta = pending
     ? {
         admin: {
@@ -121,6 +142,16 @@ function PlayersContent({ serverId }: { serverId: string }) {
           title: "发放物资",
           message: `给「${pending.name}」发放物资`,
           label: "发放",
+        },
+        removeItem: {
+          title: "回收物品",
+          message: `确定回收「${pending.name}」的该物品吗？`,
+          label: "回收",
+        },
+        setGameMode: {
+          title: "切换模式",
+          message: `确定切换服务器游戏模式吗？该操作影响所有在线玩家。`,
+          label: "切换",
         },
       }[pending.action]
     : null;
@@ -214,7 +245,19 @@ function PlayersContent({ serverId }: { serverId: string }) {
 
                   {details?.available && (() => {
                     const detail = details.players.find((d) => d.steamId === player.steamId);
-                    return detail ? <PlayerDetailPanel detail={detail} mapInfo={details.mapInfo} /> : null;
+                    return detail ? (
+                      <PlayerDetailPanel
+                        detail={detail}
+                        mapInfo={details.mapInfo}
+                        isAdmin={player.isAdmin}
+                        busy={acting}
+                        onRecycle={(page, index, itemId) => void handleRecycle(player.steamId, page, index, itemId)}
+                        onGive={(itemId, amount) => void act(player.steamId, "giveItem", { itemId, amount })
+                          .then((m) => toast.success(m))
+                          .catch((e) => toast.error(e instanceof Error ? e.message : "发放失败"))}
+                        onGameMode={(mode) => void handleGameMode(mode)}
+                      />
+                    ) : null;
                   })()}
 
                   {/* 操作按钮 */}

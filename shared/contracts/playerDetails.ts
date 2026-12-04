@@ -7,6 +7,46 @@ export interface PlayerVitals {
   thirst: number;
   infection: number;
   broken: boolean;
+  /** 角色是否已死亡 */
+  isDead?: boolean;
+}
+
+/** 穿戴的衣物槽位 */
+export interface ClothingSlot {
+  id: number;
+  name?: string;
+}
+
+/** 玩家身上穿的衣服装备——7 个槽位 */
+export interface PlayerClothing {
+  hat: ClothingSlot;
+  glasses: ClothingSlot;
+  mask: ClothingSlot;
+  shirt: ClothingSlot;
+  pants: ClothingSlot;
+  backpack: ClothingSlot;
+  vest: ClothingSlot;
+}
+
+/** 背包页中的物品占位 */
+export interface InventorySlotItem {
+  index: number;
+  /** 格子左上角坐标 */
+  x: number;
+  y: number;
+  /** 占用格子宽高 */
+  sizeX: number;
+  sizeY: number;
+  itemId: number;
+  amount: number;
+}
+
+/** 背包页布局——每页格子数与物品占位 */
+export interface InventoryPage {
+  page: number;
+  width: number;
+  height: number;
+  items: InventorySlotItem[];
 }
 
 /** 背包物品条目 */
@@ -21,6 +61,16 @@ export interface InventoryEntry {
   quality?: number;
   /** 枪械详情（仅枪械类物品有） */
   gun?: GunDetails;
+  /** 所在背包页 0-7（用于回收） */
+  page?: number;
+  /** 页内索引（用于回收） */
+  index?: number;
+  /** 格子左上角坐标 */
+  x?: number;
+  y?: number;
+  /** 占用格子宽高 */
+  sizeX?: number;
+  sizeY?: number;
 }
 
 /** 玩家位置与朝向 */
@@ -112,6 +162,10 @@ export interface PlayerDetail {
   playtimeSeconds: number;
   /** 玩家当前手持物品（枪械含配件/弹药详情） */
   heldItem?: HeldItem | null;
+  /** 身上穿的衣服装备 */
+  clothing?: PlayerClothing;
+  /** 背包各页格子布局与物品占位 */
+  inventoryPages?: InventoryPage[];
 }
 
 /** 玩家详情响应 */

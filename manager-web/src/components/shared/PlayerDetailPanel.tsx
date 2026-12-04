@@ -1,14 +1,28 @@
 import { useState } from 'react';
 import {
   Activity, MapPin, Backpack, Home, Clock, ChevronDown, ChevronUp, Navigation,
-  Crosshair, Target, Wrench, Boxes, Map,
+  Crosshair, Target, Wrench, Boxes, Map, Shirt, Trash2, Plus, Skull, Gamepad2,
 } from 'lucide-react';
-import type { PlayerDetail, MapInfo, HeldItem, GunDetails, GunAttachments } from '@unturned-manager/shared';
+import type {
+  PlayerDetail, MapInfo, HeldItem, GunDetails, GunAttachments, PlayerClothing,
+  InventoryPage,
+} from '@unturned-manager/shared';
 import { findItem } from '../../catalog/itemCatalog.js';
+import { translateItemName } from '../../catalog/itemNameI18n.js';
+import { Button } from '../ui/button.js';
 
 interface PlayerDetailPanelProps {
   detail: PlayerDetail;
   mapInfo?: MapInfo;
+  /** 玩家是否为管理员——管理员才显示模式快捷功能 */
+  isAdmin?: boolean;
+  /** 回收背包物品 */
+  onRecycle?: (page: number, index: number, itemId: number) => void;
+  /** 再发放物品（可选数量） */
+  onGive?: (itemId: number, amount: number) => void;
+  /** 切换游戏模式 */
+  onGameMode?: (mode: string) => void;
+  busy?: boolean;
 }
 
 /** 数值状态条——0-100 */
@@ -163,10 +177,114 @@ function HeldItemCard({ held }: { held: HeldItem }) {
   );
 }
 
+/** 衣服装备槽位卡——显示穿戴物品中文名 */
+function ClothingCard({ clothing }: { clothing: PlayerClothing }) {
+  const slots: Array<{ key: keyof PlayerClothing; label: string }> = [
+    { key: 'hat', label: '帽子' }, { key: 'glasses', label: '眼镜' },
+    { key: 'mask', label: '面罩' }, { key: 'shirt', label: '上衣' },
+    { key: 'pants', label: '裤子' }, { key: 'backpack', label: '背包' },
+    { key: 'vest', label: '背心' },
+  ];
+  return (
+    <div className="rounded border border-slate-700 bg-slate-900/50 p-2.5">
+      <div className="mb-2 flex items-center gap-1 text-xs text-slate-400"><Shirt size={12} /> 穿戴装备</div>
+      <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+        {slots.map(({ key, label }) => {
+          const slot = clothing[key];
+          const worn = slot && slot.id > 0;
+          const name = worn ? translateItemName(slot.name || `物品 ${slot.id}`).zh : '未穿戴';
+          return (
+            <div key={key} className="rounded border border-slate-700 bg-slate-800/60 px-2 py-1.5" title={`${label}：${name}`}>
+              <div className="text-[10px] text-slate-500">{label}</div>
+              <div className={`truncate text-[11px] ${worn ? 'text-slate-200' : 'text-slate-600'}`}>{name}</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** 背包格子视图——按页绘制网格，物品按 (x,y,sizeX,sizeY) 占位高亮 */
+function InventoryGrid({ pages }: { pages: InventoryPage[] }) {
+  const [activePage, setActivePage] = useState(0);
+  const page = pages.find((p) => p.page === activePage) ?? pages[0];
+  if (!page || page.width <= 0 || page.height <= 0) return null;
+  const cells: Array<{ x: number; y: number; item?: InventoryPage['items'][number] }> = [];
+  for (let y = 0; y < page.height; y++) {
+    for (let x = 0; x < page.width; x++) {
+      const it = page.items.find((i) => x >= i.x && x < i.x + i.sizeX && y >= i.y && y < i.y + i.sizeY);
+      cells.push({ x, y, item: it });
+    }
+  }
+  return (
+    <div className="rounded border border-slate-700 bg-slate-900/50 p-2.5">
+      <div className="mb-2 flex items-center gap-1 text-xs text-slate-400">
+        <Boxes size={12} /> 背包格子 <span className="ml-1 text-[10px] text-slate-500">{page.width}×{page.height} 格</span>
+      </div>
+      <div className="mb-2 flex flex-wrap gap-1">
+        {pages.map((p) => (
+          <button key={p.page} type="button" onClick={() => setActivePage(p.page)}
+            className="rounded px-2 py-0.5 text-[10px]"
+            style={{ backgroundColor: p.page === activePage ? 'rgba(34,197,94,0.16)' : 'transparent',
+                     color: p.page === activePage ? '#4ADE80' : '#94A3B8', border: '1px solid #334059' }}>
+            页{p.page}
+          </button>
+        ))}
+      </div>
+      <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${page.width}, minmax(0, 1fr))` }}>
+        {cells.map((cell) => {
+          const meta = cell.item ? findItem(cell.item.itemId) : undefined;
+          const name = cell.item ? translateItemName(meta?.name ?? `物品 ${cell.item.itemId}`).zh : '';
+          return (
+            <div key={`${cell.x}-${cell.y}`}
+              title={cell.item ? `${name} ×${cell.item.amount}（${cell.x},${cell.y}）` : `空格（${cell.x},${cell.y}）`}
+              className="flex aspect-square items-center justify-center rounded text-[9px]"
+              style={{ backgroundColor: cell.item ? 'rgba(34,197,94,0.18)' : '#1E293B',
+                       border: `1px solid ${cell.item ? '#22C55E' : '#334155'}`, color: cell.item ? '#86EFAC' : '#475569' }}>
+              {cell.item ? '▣' : '·'}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** 管理员模式快捷——生存/创造等常用模式切换 */
+function GameModeQuick({ onGameMode, busy }: { onGameMode?: (m: string) => void; busy?: boolean }) {
+  const modes = [
+    { id: 'normal', label: '普通生存', desc: '标准难度' },
+    { id: 'easy', label: '简单生存', desc: '轻松难度' },
+    { id: 'hard', label: '困难生存', desc: '硬核难度' },
+    { id: 'pve', label: 'PvE 模式', desc: '无玩家对抗' },
+  ];
+  return (
+    <div className="rounded border border-emerald-800/50 bg-emerald-950/20 p-2.5">
+      <div className="mb-2 flex items-center gap-1 text-xs text-slate-400"><Gamepad2 size={12} /> 管理员快捷模式</div>
+      <div className="grid grid-cols-2 gap-1.5">
+        {modes.map((m) => (
+          <button key={m.id} type="button" disabled={busy} onClick={() => onGameMode?.(m.id)}
+            className="rounded border border-slate-700 bg-slate-800/60 px-2 py-1.5 text-left transition-colors hover:border-emerald-600 disabled:opacity-50">
+            <span className="block text-[11px] text-slate-200">{m.label}</span>
+            <span className="block text-[10px] text-slate-500">{m.desc}</span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[10px] text-slate-500">模式切换影响整台服务器的所有在线玩家</p>
+    </div>
+  );
+}
+
 /** 玩家游戏内详情面板——地图/状态/手持/背包/领地，数据来自服务端插件快照。 */
-export function PlayerDetailPanel({ detail, mapInfo }: PlayerDetailPanelProps) {
+export function PlayerDetailPanel({
+  detail, mapInfo, isAdmin, onRecycle, onGive, onGameMode, busy,
+}: PlayerDetailPanelProps) {
   const [open, setOpen] = useState(false);
-  const { position, vitals, inventory, territory, heldItem } = detail;
+  const [recycleTarget, setRecycleTarget] = useState<{ page: number; index: number; itemId: number } | null>(null);
+  const [giveTarget, setGiveTarget] = useState<{ itemId: number } | null>(null);
+  const [giveAmount, setGiveAmount] = useState(1);
+  const { position, vitals, inventory, territory, heldItem, clothing, inventoryPages } = detail;
   const playMinutes = Math.floor(detail.playtimeSeconds / 60);
   const gunsInBag = inventory.filter((e) => e.gun);
 
@@ -184,6 +302,16 @@ export function PlayerDetailPanel({ detail, mapInfo }: PlayerDetailPanelProps) {
 
       {open && (
         <div className="panel-enter mt-3 space-y-3">
+          {/* 死亡状态横幅 */}
+          {vitals.isDead && (
+            <div className="flex items-center gap-2 rounded border border-red-800/60 bg-red-950/30 px-3 py-2 text-xs text-red-400">
+              <Skull size={14} /> 角色已死亡，正在等待复活
+            </div>
+          )}
+
+          {/* 管理员快捷模式 */}
+          {isAdmin && onGameMode && <GameModeQuick onGameMode={onGameMode} busy={busy} />}
+
           {/* 生命状态 + 地图 */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded border border-slate-700 bg-slate-900/50 p-2.5">
@@ -227,6 +355,12 @@ export function PlayerDetailPanel({ detail, mapInfo }: PlayerDetailPanelProps) {
           {/* 手持物品 */}
           {heldItem && <HeldItemCard held={heldItem} />}
 
+          {/* 衣服装备 */}
+          {clothing && <ClothingCard clothing={clothing} />}
+
+          {/* 背包格子视图 */}
+          {inventoryPages && inventoryPages.length > 0 && <InventoryGrid pages={inventoryPages} />}
+
           {/* 领地 */}
           <div className="rounded border border-slate-700 bg-slate-900/50 p-2.5">
             <div className="mb-1.5 flex items-center gap-1 text-xs text-slate-400"><Home size={12} /> 领地 <span className="ml-1 text-[10px] text-slate-500">（全图建筑统计）</span></div>
@@ -250,18 +384,29 @@ export function PlayerDetailPanel({ detail, mapInfo }: PlayerDetailPanelProps) {
                 <div className="grid grid-cols-6 gap-1 sm:grid-cols-8">
                   {inventory.map((entry, i) => {
                     const meta = findItem(entry.itemId);
+                    const raw = meta?.name ?? entry.name ?? `物品 ${entry.itemId}`;
+                    const canOperate = onRecycle && onGive && entry.page !== undefined && entry.index !== undefined;
                     return (
-                      <div
+                      <button
+                        type="button"
                         key={`${entry.itemId}-${i}`}
-                        className="flex flex-col items-center rounded border border-slate-700 bg-slate-800/60 p-1"
-                        title={`${meta?.name ?? entry.name ?? '未知物品'}（编号 ${entry.itemId}）${entry.slot ? ` · ${entry.slot}` : ''}`}
+                        disabled={!canOperate || busy}
+                        onClick={() => {
+                          setGiveTarget({ itemId: entry.itemId });
+                          setGiveAmount(1);
+                          if (entry.page !== undefined && entry.index !== undefined) {
+                            setRecycleTarget({ page: entry.page, index: entry.index, itemId: entry.itemId });
+                          }
+                        }}
+                        className="flex flex-col items-center rounded border border-slate-700 bg-slate-800/60 p-1 transition-colors hover:border-emerald-600 disabled:cursor-default disabled:opacity-100"
+                        title={`${translateItemName(raw).zh}（编号 ${entry.itemId}）${entry.slot ? ` · ${entry.slot}` : ''}${canOperate ? ' · 点击操作' : ''}`}
                       >
                         <span className="text-base leading-none">{meta?.icon ?? '📦'}</span>
                         <span className="w-full truncate text-center text-[10px] text-slate-400">
-                          {meta?.name ?? entry.name ?? entry.itemId}
+                          {translateItemName(raw).zh}
                         </span>
                         <span className="font-mono text-[10px] text-emerald-400">×{entry.amount}</span>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -274,6 +419,36 @@ export function PlayerDetailPanel({ detail, mapInfo }: PlayerDetailPanelProps) {
                   </div>
                 )}
               </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 物品操作弹窗——回收 / 再发放（可选数量） */}
+      {giveTarget && (
+        <div className="mt-3 rounded border border-emerald-700 bg-emerald-950/20 p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs text-slate-300">
+              操作物品：{translateItemName(findItem(giveTarget.itemId)?.name ?? `物品 ${giveTarget.itemId}`).zh}
+              <span className="ml-1 font-mono text-[10px] text-slate-500">#{giveTarget.itemId}</span>
+            </span>
+            <button type="button" onClick={() => { setGiveTarget(null); setRecycleTarget(null); }} className="text-xs text-slate-500 hover:text-slate-300">✕</button>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="flex-1">
+              <span className="text-[10px] text-slate-500">再发放数量</span>
+              <input type="number" min={1} max={200} value={giveAmount}
+                onChange={(e) => setGiveAmount(Math.max(1, Math.min(200, Number(e.target.value))))}
+                className="mt-1 h-7 w-full rounded border border-slate-700 bg-slate-900 px-2 text-xs text-slate-100" />
+            </label>
+            <Button size="sm" disabled={busy} onClick={() => { onGive?.(giveTarget.itemId, giveAmount); setGiveTarget(null); setRecycleTarget(null); }}>
+              <Plus size={12} /> 再发放
+            </Button>
+            {recycleTarget && (
+              <Button variant="destructive" size="sm" disabled={busy}
+                onClick={() => { onRecycle?.(recycleTarget.page, recycleTarget.index, recycleTarget.itemId); setGiveTarget(null); setRecycleTarget(null); }}>
+                <Trash2 size={12} /> 回收此件
+              </Button>
             )}
           </div>
         </div>

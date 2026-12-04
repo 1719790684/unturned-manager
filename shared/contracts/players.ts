@@ -40,7 +40,9 @@ export type PlayerAction =
   | "kick"
   | "ban"
   | "unban"
-  | "giveItem";
+  | "giveItem"
+  | "removeItem"
+  | "setGameMode";
 
 /** 玩家操作请求 */
 export interface PlayerActionRequest {
@@ -56,6 +58,12 @@ export interface PlayerActionRequest {
   itemId?: number;
   /** 发放数量（仅 giveItem 使用，1–200） */
   amount?: number;
+  /** 背包页索引（仅 removeItem 使用，0–7） */
+  page?: number;
+  /** 背包物品索引（仅 removeItem 使用） */
+  index?: number;
+  /** 模式名（仅 setGameMode 使用：easy/normal/hard/pve） */
+  mode?: string;
 }
 
 /** 玩家操作结果 */

@@ -74,6 +74,10 @@ export type {
   GunDetails,
   GunAttachments,
   HeldItem,
+  ClothingSlot,
+  PlayerClothing,
+  InventorySlotItem,
+  InventoryPage,
 } from "./contracts/playerDetails.js";
 export type { AuthSessionInfo, IAuthSessionService } from "./contracts/authSessions.js";
 export type { AuditCategory, AuditEntry, AuditQuery, IAuditService } from "./contracts/audit.js";

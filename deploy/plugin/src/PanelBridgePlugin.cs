@@ -165,7 +165,105 @@ namespace UnturnedManager.PanelBridge
             elapsed += Time.unscaledDeltaTime;
             if (elapsed < interval) return;
             elapsed = 0f;
+            ProcessCommands();
             WriteSnapshot();
+        }
+
+        /// <summary>
+        /// 处理面板下发的命令队列（commands.json）——当前支持回收背包物品。
+        /// 命令由面板写入，插件在游戏主线程反射执行 PlayerInventory.removeItem。
+        /// 处理后写回 results 字段，面板可查询执行结果。
+        /// </summary>
+        private void ProcessCommands()
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(path)) return;
+                string cmdPath = System.IO.Path.Combine(
+                    System.IO.Path.GetDirectoryName(path), "commands.json");
+                if (!System.IO.File.Exists(cmdPath)) return;
+
+                string json = System.IO.File.ReadAllText(cmdPath);
+                if (!json.Contains("removeItem")) return; // 无待处理命令，快速返回
+
+                var results = new List<string>();
+                // 逐条解析 {id,action,steamId,page,index,processed}
+                var regex = new System.Text.RegularExpressions.Regex(
+                    "\\{[^{}]*\\\"action\\\"\\s*:\\s*\\\"removeItem\\\"[^{}]*\\}",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                foreach (System.Text.RegularExpressions.Match m in regex.Matches(json))
+                {
+                    string obj = m.Value;
+                    if (obj.Contains("\"processed\":true")) continue;
+                    string sid = ExtractJsonString(obj, "steamId");
+                    int page = ExtractJsonInt(obj, "page", -1);
+                    int index = ExtractJsonInt(obj, "index", -1);
+                    bool ok = false;
+                    if (page >= 0 && page < 8 && index >= 0 && !string.IsNullOrEmpty(sid))
+                    {
+                        foreach (var sp in Provider.clients)
+                        {
+                            if (sp == null || sp.player == null) continue;
+                            try
+                            {
+                                var up = UnturnedPlayer.FromSteamPlayer(sp);
+                                if (up == null || up.CSteamID.m_SteamID.ToString() != sid) continue;
+                                var inv = sp.player.inventory;
+                                if (inv == null) break;
+                                // 反射调用 removeItem(byte page, byte index)——避免签名版本差异
+                                var mi = inv.GetType().GetMethod("removeItem",
+                                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
+                                    System.Reflection.BindingFlags.Instance);
+                                if (mi != null)
+                                {
+                                    mi.Invoke(inv, new object[] { (byte)page, (byte)index });
+                                    ok = true;
+                                }
+                                break;
+                            }
+                            catch (Exception ex)
+                            {
+                                Logger.LogWarning("[PanelBridge] 回收物品失败：" + ex.Message);
+                            }
+                        }
+                    }
+                    results.Add(string.Format("{{\"id\":\"{0}\",\"steamId\":\"{1}\",\"ok\":{2}}}",
+                        Esc(ExtractJsonString(obj, "id")), Esc(sid), ok ? "true" : "false"));
+                }
+
+                if (results.Count == 0) return;
+                // 标记已处理——把 processed:false 替换为 true，并追加 results
+                string updated = json.Replace("\"processed\":false", "\"processed\":true");
+                // 没有 processed 字段的对象也标记（追加字段到结尾前）
+                updated = System.Text.RegularExpressions.Regex.Replace(
+                    updated, "(\\\"index\\\"\\s*:\\s*\\d+)(?!\\s*,\\s*\\\"processed\\\")",
+                    "$1,\"processed\":true");
+                if (!updated.Contains("\"results\""))
+                {
+                    updated = updated.TrimEnd().TrimEnd('}');
+                    if (updated.EndsWith(",")) updated = updated.TrimEnd(',');
+                    updated += ",\"results\":[" + string.Join(",", results) + "]}";
+                }
+                System.IO.File.WriteAllText(cmdPath, updated, new UTF8Encoding(false));
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning("[PanelBridge] 处理命令队列失败：" + ex.Message);
+            }
+        }
+
+        private static string ExtractJsonString(string json, string key)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(json,
+                "\\\"" + System.Text.RegularExpressions.Regex.Escape(key) + "\\\"\\s*:\\s*\\\"([^\\\"]*)\\\"");
+            return m.Success ? m.Groups[1].Value : "";
+        }
+
+        private static int ExtractJsonInt(string json, string key, int defaultValue)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(json,
+                "\\\"" + System.Text.RegularExpressions.Regex.Escape(key) + "\\\"\\s*:\\s*(-?\\d+)");
+            return m.Success ? int.Parse(m.Groups[1].Value) : defaultValue;
         }
 
         private void WriteSnapshot()
@@ -211,9 +309,12 @@ namespace UnturnedManager.PanelBridge
         private static string BuildPlayer(UnturnedPlayer up)
         {
             var pos = up.Position;
+            bool isDead = false;
+            try { isDead = up.Dead; } catch { }
             var vitals = string.Format(
-                "{{\"health\":{0},\"hunger\":{1},\"thirst\":{2},\"infection\":{3},\"broken\":{4}}}",
-                up.Health, up.Hunger, up.Thirst, up.Infection, up.Broken ? "true" : "false");
+                "{{\"health\":{0},\"hunger\":{1},\"thirst\":{2},\"infection\":{3},\"broken\":{4},\"isDead\":{5}}}",
+                up.Health, up.Hunger, up.Thirst, up.Infection, up.Broken ? "true" : "false",
+                isDead ? "true" : "false");
             var position = string.Format(
                 "{{\"x\":{0},\"y\":{1},\"z\":{2},\"yaw\":{3},\"map\":\"{4}\"}}",
                 N(pos.x), N(pos.y), N(pos.z), N(up.Rotation), Esc(Level.info == null ? "" : Level.info.name));
@@ -221,10 +322,87 @@ namespace UnturnedManager.PanelBridge
             return string.Format(
                 "{{\"steamId\":\"{0}\",\"name\":\"{1}\",\"character\":\"{2}\"," +
                 "\"position\":{3},\"vitals\":{4},\"inventory\":{5},\"territory\":{6}," +
-                "\"playtimeSeconds\":0,\"heldItem\":{7}}}",
+                "\"playtimeSeconds\":0,\"heldItem\":{7},\"clothing\":{8},\"inventoryPages\":{9}}}",
                 up.CSteamID.m_SteamID, Esc(up.SteamName), Esc(up.CharacterName),
                 position, vitals, BuildInventory(up), BuildTerritory(up),
-                BuildHeldItem(up));
+                BuildHeldItem(up), BuildClothing(up), BuildInventoryPages(up));
+        }
+
+        /// <summary>
+        /// 衣服装备——7 个衣物槽位（帽子/眼镜/面罩/上衣/裤子/背包/背心）的物品 ID 与名称。
+        /// </summary>
+        private static string BuildClothing(UnturnedPlayer up)
+        {
+            var sb = new StringBuilder();
+            sb.Append('{');
+            try
+            {
+                var c = up.Player.clothing;
+                if (c != null)
+                {
+                    sb.Append("\"hat\":").Append(ItemDesc(c.hat))
+                      .Append(",\"glasses\":").Append(ItemDesc(c.glasses))
+                      .Append(",\"mask\":").Append(ItemDesc(c.mask))
+                      .Append(",\"shirt\":").Append(ItemDesc(c.shirt))
+                      .Append(",\"pants\":").Append(ItemDesc(c.pants))
+                      .Append(",\"backpack\":").Append(ItemDesc(c.backpack))
+                      .Append(",\"vest\":").Append(ItemDesc(c.vest));
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning("[PanelBridge] 读取衣物失败：" + ex.Message);
+            }
+            sb.Append('}');
+            return sb.ToString();
+        }
+
+        /// <summary>物品槽位描述——ID + 服务端真实名称，0 表示未穿戴。</summary>
+        private static string ItemDesc(ushort id)
+        {
+            if (id == 0) return "{\"id\":0,\"name\":\"\"}";
+            return string.Format("{{\"id\":{0},\"name\":\"{1}\"}}", id, Esc(AttachmentName(id)));
+        }
+
+        /// <summary>
+        /// 背包页布局——每页的格子宽高与物品占用位置（x,y）。
+        /// 前端据此绘制各衣物/背包提供的格子网格，并高亮物品所在格。
+        /// Unturned 页 0=主背包，1=背心，2=衬衫，3=裤子，4=背包，5=帽子，6=眼镜，7=面罩（运行时以 getWidth 为准）。
+        /// </summary>
+        private static string BuildInventoryPages(UnturnedPlayer up)
+        {
+            var pages = new List<string>();
+            try
+            {
+                var inv = up.Inventory;
+                for (byte page = 0; page < 8; page++)
+                {
+                    byte width = 0, height = 0;
+                    try { width = inv.getWidth(page); height = inv.getHeight(page); } catch { }
+                    var items = new List<string>();
+                    try
+                    {
+                        byte count = inv.getItemCount(page);
+                        for (byte i = 0; i < count; i++)
+                        {
+                            var item = inv.getItem(page, i);
+                            if (item == null || item.item == null) continue;
+                            byte x = 0, y = 0, sizeX = 1, sizeY = 1;
+                            try { x = item.x; y = item.y; sizeX = item.size_x; sizeY = item.size_y; } catch { }
+                            items.Add(string.Format("{{\"index\":{0},\"x\":{1},\"y\":{2},\"sizeX\":{3},\"sizeY\":{4},\"itemId\":{5},\"amount\":{6}}}",
+                                i, x, y, sizeX, sizeY, item.item.id, item.item.amount));
+                        }
+                    }
+                    catch { }
+                    pages.Add(string.Format("{{\"page\":{0},\"width\":{1},\"height\":{2},\"items\":[{3}]}}",
+                        page, width, height, string.Join(",", items)));
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning("[PanelBridge] 读取背包页布局失败：" + ex.Message);
+            }
+            return "[" + string.Join(",", pages) + "]";
         }
 
         /// <summary>
@@ -309,6 +487,7 @@ namespace UnturnedManager.PanelBridge
             string firemode = "unknown";
             int ammoTotal = -1;
             int ammoMagazine = -1;
+            string ammoPerMagazine = "[]";
             try
             {
                 var useable = equip.useable as UseableGun;
@@ -327,8 +506,14 @@ namespace UnturnedManager.PanelBridge
                         {
                             ammoMagazine = ammo[0];
                             int total = 0;
-                            for (int i = 0; i < ammo.Length; i++) total += ammo[i];
+                            var mags = new List<string>();
+                            for (int i = 0; i < ammo.Length; i++)
+                            {
+                                total += ammo[i];
+                                mags.Add(ammo[i].ToString());
+                            }
                             ammoTotal = total;
+                            ammoPerMagazine = "[" + string.Join(",", mags) + "]";
                         }
                     }
                     catch { }
@@ -343,6 +528,7 @@ namespace UnturnedManager.PanelBridge
                 }
             }
             catch { }
+            sb.Append(",\"ammoPerMagazine\":").Append(ammoPerMagazine);
             sb.Append(",\"firemode\":\"").Append(Esc(firemode)).Append('"')
               .Append(",\"ammoTotal\":").Append(ammoTotal)
               .Append(",\"ammoMagazine\":").Append(ammoMagazine);

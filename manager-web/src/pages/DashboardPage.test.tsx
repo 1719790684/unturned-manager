@@ -85,8 +85,17 @@ function mockByUrl() {
     if (url === "/system/metrics") {
       return Promise.resolve(makeMetrics());
     }
-    if (url.includes("/config/workshop")) {
-      return Promise.resolve({ data: { data: { File_IDs: [] } } });
+    if (url.includes("/mods/downloaded")) {
+      return Promise.resolve({ data: { data: [] } });
+    }
+    if (url.includes("/backups")) {
+      return Promise.resolve({ data: { data: { backups: [] } } });
+    }
+    if (url.includes("/scheduled-tasks")) {
+      return Promise.resolve({ data: { data: [] } });
+    }
+    if (url.includes("/players")) {
+      return Promise.resolve({ data: { data: { players: [] } } });
     }
     if (url === "/system/info") {
       return Promise.resolve({ data: { data: makeSystemInfo() } });
@@ -172,12 +181,14 @@ describe("DashboardPage", () => {
     // server.id 出现在多元素（状态徽章旁 + 跳转按钮 href）
     expect(screen.getAllByText(/MyServer/).length).toBeGreaterThanOrEqual(1);
 
-    // 3 StatCard（CPU 实时数据由下方资源监控卡承担，避免主题重复）
+    // 5 StatCard（CPU 实时数据由下方资源监控卡承担，避免主题重复）
     expect(screen.getByText("服务器状态")).toBeTruthy();
     // 「运行中」同时在 StatusBadge 和 StatCard value 中出现
     expect(screen.getAllByText("运行中").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("在线玩家")).toBeTruthy();
     expect(screen.getByText("Mod 数")).toBeTruthy();
+    expect(screen.getByText("存档备份")).toBeTruthy();
+    expect(screen.getByText("定时任务")).toBeTruthy();
 
     // 跳转按钮
     expect(screen.getByText("前往服务器设置")).toBeTruthy();
@@ -212,7 +223,7 @@ describe("DashboardPage", () => {
       params: { serverId: "MyServer" },
     });
     expect(mockedGet).toHaveBeenCalledWith(
-      "/servers/MyServer/config/workshop",
+      "/servers/MyServer/mods/downloaded",
     );
   });
 

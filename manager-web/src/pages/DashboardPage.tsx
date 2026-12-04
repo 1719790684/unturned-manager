@@ -6,9 +6,12 @@ import {
   ArrowRight,
   AlertCircle,
   Loader2,
+  Archive,
+  Clock,
 } from "lucide-react";
 import { useServer } from "../hooks/useServer.js";
 import { useSystemInfo } from "../hooks/useSystemInfo.js";
+import { usePlayers } from "../hooks/usePlayers.js";
 import { apiClient } from "../api/client.js";
 import { StatCard } from "../components/stats/StatCard.js";
 import { StaggerContainer } from "../components/shared/StaggerContainer.js";
@@ -30,27 +33,42 @@ import { cn, formatStateBadge } from "../lib/utils.js";
 export function DashboardPage() {
   const { servers, loading, error, refresh } = useServer();
   const [modCount, setModCount] = useState<number | null>(null);
+  const [backupCount, setBackupCount] = useState<number | null>(null);
+  const [taskCount, setTaskCount] = useState<number | null>(null);
 
   // 取第一个服务器作为主显示（v1 单服或首服）
   const server = servers[0];
 
-  // 加载 Mod 数量
-  const fetchModCount = useCallback(async () => {
+  // 在线玩家数——复用玩家 hook（5 秒轮询），未运行时为空列表
+  const { data: playersData } = usePlayers(server?.id ?? "");
+  const onlineCount = playersData?.players?.length ?? 0;
+
+  // 加载概览数据：Mod 数 / 备份数 / 定时任务数
+  const fetchCounts = useCallback(async () => {
     if (!server) {
-      setModCount(null);
+      setModCount(null); setBackupCount(null); setTaskCount(null);
       return;
     }
+    const id = server.id;
     try {
-      const res = await apiClient.get(`/servers/${server.id}/config/workshop`);
-      setModCount(res.data.data?.File_IDs?.length ?? 0);
-    } catch {
-      setModCount(null);
-    }
+      // Mod 数用实际下载列表（config/workshop 的 File_IDs 可能为空）
+      const res = await apiClient.get(`/servers/${id}/mods/downloaded`);
+      const list = res.data.data;
+      setModCount(Array.isArray(list) ? list.length : 0);
+    } catch { setModCount(null); }
+    try {
+      const res = await apiClient.get(`/servers/${id}/backups`);
+      setBackupCount(Array.isArray(res.data.data?.backups) ? res.data.data.backups.length : 0);
+    } catch { setBackupCount(null); }
+    try {
+      const res = await apiClient.get(`/servers/${id}/scheduled-tasks`);
+      setTaskCount(Array.isArray(res.data.data) ? res.data.data.length : 0);
+    } catch { setTaskCount(null); }
   }, [server?.id]);
 
   useEffect(() => {
-    void fetchModCount();
-  }, [fetchModCount]);
+    void fetchCounts();
+  }, [fetchCounts]);
 
   // 主机信息——挂当前实例 serverId
   const { data: systemInfo, loading: systemInfoLoading } = useSystemInfo(
@@ -152,9 +170,8 @@ export function DashboardPage() {
       {/* ── Status Block — 实时事件流 ── */}
       <StatusBlock serverId={server.id} />
 
-      {/* ── StatCards (Figma 5:34) 3 张横排 ——
-          CPU 实时数据由下方 SystemMonitorCard 承载，避免主题重复 */}
-      <StaggerContainer className="grid grid-cols-3 gap-4">
+      {/* ── StatCards —— CPU 实时数据由下方 SystemMonitorCard 承载，避免主题重复 */}
+      <StaggerContainer className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
         <StatCard
           icon={Server}
           label="服务器状态"
@@ -166,15 +183,31 @@ export function DashboardPage() {
         <StatCard
           icon={Users}
           label="在线玩家"
-          value="—"
-          status="neutral"
+          value={playersData ? onlineCount : "—"}
+          status={isRunning && onlineCount > 0 ? "online" : "neutral"}
+          enableNumberTicker={!!playersData}
+          subtext={isRunning ? undefined : "服务端未运行"}
         />
         <StatCard
           icon={Package}
           label="Mod 数"
           value={modCount === null ? "—" : modCount}
           status="neutral"
-          enableNumberTicker
+          enableNumberTicker={modCount !== null}
+        />
+        <StatCard
+          icon={Archive}
+          label="存档备份"
+          value={backupCount === null ? "—" : backupCount}
+          status="neutral"
+          enableNumberTicker={backupCount !== null}
+        />
+        <StatCard
+          icon={Clock}
+          label="定时任务"
+          value={taskCount === null ? "—" : taskCount}
+          status="neutral"
+          enableNumberTicker={taskCount !== null}
         />
       </StaggerContainer>
 

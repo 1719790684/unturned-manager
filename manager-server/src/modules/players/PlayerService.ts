@@ -172,6 +172,27 @@ export class PlayerService implements IPlayerService {
         message = `已下发发放物资命令（编号 ${itemId} × ${amount}）`;
         break;
       }
+      case "setGameMode": {
+        // 服务端全局模式命令，仅管理员玩家详情页可见。白名单避免注入。
+        const allowed: Record<string, string> = {
+          easy: "mode easy", normal: "mode normal", hard: "mode hard", pve: "pve",
+        };
+        const cmd = allowed[request.mode ?? ""];
+        if (!cmd) throw new AppError("invalid-game-mode", "不支持的游戏模式", 400);
+        command = cmd;
+        message = `已下发模式切换命令：${request.mode}`;
+        break;
+      }
+      case "removeItem": {
+        // 回收物品——Unturned 无原生按索引删除命令，写命令队列由插件在游戏主线程执行。
+        const page = request.page;
+        const index = request.index;
+        if (page === undefined || index === undefined || page < 0 || page > 7 || index < 0) {
+          throw new AppError("invalid-item-position", "物品位置不正确", 400);
+        }
+        await this.enqueueRemoveItem(serverId, steamId, page, index);
+        return { ok: true, message: "已下发回收物品命令" };
+      }
       default:
         throw new AppError("unsupported-action", "不支持的操作", 400);
     }
@@ -181,6 +202,36 @@ export class PlayerService implements IPlayerService {
     }
     this.ptyManager.write(serverId, `${command}\n`);
     return { ok: true, message };
+  }
+
+  /** 写入回收命令队列——插件每 3 秒读取并反射执行 PlayerInventory.removeItem。 */
+  private async enqueueRemoveItem(
+    serverId: ServerId,
+    steamId: string,
+    page: number,
+    index: number,
+  ): Promise<void> {
+    const cmdPath = resolveServerPath(serverId, "Rocket/PluginData/commands.json");
+    await fs.mkdir(path.dirname(cmdPath), { recursive: true });
+    let queue: Array<Record<string, unknown>> = [];
+    try {
+      const content = await fs.readFile(cmdPath, "utf-8");
+      const parsed = JSON.parse(content) as { commands?: Array<Record<string, unknown>> };
+      if (Array.isArray(parsed.commands)) queue = parsed.commands;
+    } catch {
+      // 文件不存在或损坏——重建队列
+    }
+    queue.push({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      action: "removeItem",
+      steamId,
+      page,
+      index,
+      createdAt: new Date().toISOString(),
+    });
+    // 只保留最近 50 条，避免文件无限增长
+    if (queue.length > 50) queue = queue.slice(-50);
+    await fs.writeFile(cmdPath, JSON.stringify({ commands: queue }), "utf-8");
   }
 }
 
