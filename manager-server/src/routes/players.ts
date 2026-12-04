@@ -10,7 +10,9 @@ const ActionSchema = z.object({
   steamId: z
     .string()
     .regex(/^\d{10,20}$/, "玩家标识格式不正确"),
-  action: z.enum(["admin", "unadmin", "kick", "ban", "unban", "giveItem"]),
+  action: z.enum([
+    "admin", "unadmin", "kick", "ban", "unban", "giveItem", "removeItem", "setGameMode",
+  ]),
   reason: z.string().max(200, "原因不能超过 200 字").optional(),
   durationMinutes: z
     .number()
@@ -20,6 +22,11 @@ const ActionSchema = z.object({
     .optional(),
   itemId: z.number().int().min(1).max(65535).optional(),
   amount: z.number().int().min(1).max(200).optional(),
+  /** 回收物品位置——背包页 0-7 与页内索引 */
+  page: z.number().int().min(0).max(7).optional(),
+  index: z.number().int().min(0).max(255).optional(),
+  /** 游戏模式——easy/normal/hard/pve */
+  mode: z.enum(["easy", "normal", "hard", "pve"]).optional(),
 });
 
 /**
