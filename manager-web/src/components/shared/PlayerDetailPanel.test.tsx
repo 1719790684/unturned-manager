@@ -114,4 +114,27 @@ describe("PlayerDetailPanel 地图与手持物品", () => {
     expect(screen.getByText(/编号 95 · 物品/)).toBeTruthy();
     expect(screen.queryByText("开火模式")).toBeNull();
   });
+
+  it("背包格子显示穿戴部位与物品名称，切到空页不消失", () => {
+    const detail = makeDetail({
+      inventoryPages: [
+        { page: 0, width: 3, height: 2, items: [
+          { index: 0, x: 0, y: 0, sizeX: 1, sizeY: 1, itemId: 95, amount: 3 },
+        ] },
+        { page: 1, width: 0, height: 0, items: [] },  // 未穿戴的背心
+      ],
+    });
+    openPanel(<PlayerDetailPanel detail={detail} mapInfo={mapInfo} />);
+
+    // 部位标签与物品名称（图例）
+    expect(screen.getByText("主背包")).toBeTruthy();
+    expect(screen.getByText("背心")).toBeTruthy();
+    expect(screen.getAllByText(/绷带/).length).toBeGreaterThan(0);
+
+    // 切到空页——模块应保留并显示提示，不是整个消失
+    fireEvent.click(screen.getByText("背心"));
+    expect(screen.getByText(/背心未穿戴/)).toBeTruthy();
+    expect(screen.getByText("主背包")).toBeTruthy();
+  });
+
 });

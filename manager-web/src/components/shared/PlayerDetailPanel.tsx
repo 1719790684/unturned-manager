@@ -206,47 +206,110 @@ function ClothingCard({ clothing }: { clothing: PlayerClothing }) {
 }
 
 /** 背包格子视图——按页绘制网格，物品按 (x,y,sizeX,sizeY) 占位高亮 */
+/** 不同物品的颜色标识——按格子内物品索引循环取色 */
+const ITEM_COLORS = ['#22C55E', '#38BDF8', '#F59E0B', '#A855F7', '#EF4444', '#14B8A6', '#F472B6', '#84CC16'];
+
+/** 页索引 → 穿戴部位名称（Unturned 背包页约定） */
+const PAGE_LABELS: Record<number, string> = {
+  0: '主背包', 1: '背心', 2: '上衣', 3: '裤子', 4: '背包', 5: '帽子', 6: '眼镜', 7: '面罩',
+};
+
+/** 背包格子视图——按页绘制网格，不同物品不同颜色，图例显示物品名称 */
 function InventoryGrid({ pages }: { pages: InventoryPage[] }) {
-  const [activePage, setActivePage] = useState(0);
+  const [activePage, setActivePage] = useState(pages[0]?.page ?? 0);
   const page = pages.find((p) => p.page === activePage) ?? pages[0];
-  if (!page || page.width <= 0 || page.height <= 0) return null;
-  const cells: Array<{ x: number; y: number; item?: InventoryPage['items'][number] }> = [];
-  for (let y = 0; y < page.height; y++) {
-    for (let x = 0; x < page.width; x++) {
-      const it = page.items.find((i) => x >= i.x && x < i.x + i.sizeX && y >= i.y && y < i.y + i.sizeY);
-      cells.push({ x, y, item: it });
+  // 未穿戴的衣物页宽高为 0——显示提示而不是让整个模块消失
+  if (!page) return null;
+  const hasGrid = page.width > 0 && page.height > 0;
+
+  // 给该页每个物品分配颜色（按 items 数组索引）
+  const colorOf = (itemIndex: number) => ITEM_COLORS[itemIndex % ITEM_COLORS.length];
+  const nameOf = (itemId: number) => translateItemName(findItem(itemId)?.name ?? `物品 ${itemId}`).zh;
+
+  const cells: Array<{ x: number; y: number; itemIndex: number }> = [];
+  if (hasGrid) {
+    for (let y = 0; y < page.height; y++) {
+      for (let x = 0; x < page.width; x++) {
+        let occupied = -1;
+        for (let i = 0; i < page.items.length; i++) {
+          const it = page.items[i]!;
+          if (x >= it.x && x < it.x + it.sizeX && y >= it.y && y < it.y + it.sizeY) {
+            occupied = i;
+            break;
+          }
+        }
+        cells.push({ x, y, itemIndex: occupied });
+      }
     }
   }
+
   return (
     <div className="rounded border border-slate-700 bg-slate-900/50 p-2.5">
-      <div className="mb-2 flex items-center gap-1 text-xs text-slate-400">
-        <Boxes size={12} /> 背包格子 <span className="ml-1 text-[10px] text-slate-500">{page.width}×{page.height} 格</span>
+      <div className="mb-2 flex items-center justify-between">
+        <div className="flex items-center gap-1 text-xs text-slate-400">
+          <Boxes size={12} /> 背包格子
+          {hasGrid && <span className="ml-1 text-[10px] text-slate-500">{page.width}×{page.height} 格</span>}
+        </div>
+        <span className="text-[10px] text-slate-500">穿戴部位与物品占用</span>
       </div>
+
+      {/* 页签——标注部位名称 */}
       <div className="mb-2 flex flex-wrap gap-1">
-        {pages.map((p) => (
-          <button key={p.page} type="button" onClick={() => setActivePage(p.page)}
-            className="rounded px-2 py-0.5 text-[10px]"
-            style={{ backgroundColor: p.page === activePage ? 'rgba(34,197,94,0.16)' : 'transparent',
-                     color: p.page === activePage ? '#4ADE80' : '#94A3B8', border: '1px solid #334059' }}>
-            页{p.page}
-          </button>
-        ))}
-      </div>
-      <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${page.width}, minmax(0, 1fr))` }}>
-        {cells.map((cell) => {
-          const meta = cell.item ? findItem(cell.item.itemId) : undefined;
-          const name = cell.item ? translateItemName(meta?.name ?? `物品 ${cell.item.itemId}`).zh : '';
+        {pages.map((p) => {
+          const active = p.page === activePage;
+          const empty = p.width <= 0 || p.height <= 0;
           return (
-            <div key={`${cell.x}-${cell.y}`}
-              title={cell.item ? `${name} ×${cell.item.amount}（${cell.x},${cell.y}）` : `空格（${cell.x},${cell.y}）`}
-              className="flex aspect-square items-center justify-center rounded text-[9px]"
-              style={{ backgroundColor: cell.item ? 'rgba(34,197,94,0.18)' : '#1E293B',
-                       border: `1px solid ${cell.item ? '#22C55E' : '#334155'}`, color: cell.item ? '#86EFAC' : '#475569' }}>
-              {cell.item ? '▣' : '·'}
-            </div>
+            <button key={p.page} type="button" onClick={() => setActivePage(p.page)}
+              title={`页${p.page} ${PAGE_LABELS[p.page] ?? ''}${empty ? '（未穿戴）' : ''}`}
+              className="rounded px-2 py-0.5 text-[10px]"
+              style={{ backgroundColor: active ? 'rgba(34,197,94,0.16)' : 'transparent',
+                       color: active ? '#4ADE80' : (empty ? '#64748B' : '#94A3B8'),
+                       border: `1px solid ${active ? '#22C55E' : '#334059'}` }}>
+              {PAGE_LABELS[p.page] ?? `页${p.page}`}
+            </button>
           );
         })}
       </div>
+
+      {hasGrid ? (
+        <>
+          <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${page.width}, minmax(0, 1fr))` }}>
+            {cells.map((cell) => {
+              const it = cell.itemIndex >= 0 ? page.items[cell.itemIndex] : undefined;
+              const color = it ? colorOf(cell.itemIndex) : undefined;
+              return (
+                <div key={`${cell.x}-${cell.y}`}
+                  title={it ? `${nameOf(it.itemId)} ×${it.amount}（${cell.x},${cell.y}）` : `空格（${cell.x},${cell.y}）`}
+                  className="flex aspect-square items-center justify-center rounded text-[9px] font-mono"
+                  style={{
+                    backgroundColor: color ? `${color}33` : '#1E293B',
+                    border: `1px solid ${color ?? '#334155'}`,
+                    color: color ?? '#475569',
+                  }}>
+                  {it ? '▣' : '·'}
+                </div>
+              );
+            })}
+          </div>
+          {/* 图例——每个物品的颜色 + 名称 + 数量 + 位置 */}
+          {page.items.length > 0 && (
+            <div className="mt-2 space-y-1 border-t border-slate-700 pt-2">
+              {page.items.map((it, i) => (
+                <div key={`${it.itemId}-${i}`} className="flex items-center gap-2 text-[11px]">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: colorOf(i) }} />
+                  <span className="min-w-0 flex-1 truncate text-slate-300">{nameOf(it.itemId)}</span>
+                  <span className="shrink-0 text-slate-500">×{it.amount}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-slate-600">({it.x},{it.y}) {it.sizeX}×{it.sizeY}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="py-4 text-center text-xs text-slate-500">
+          {PAGE_LABELS[page.page] ?? `页${page.page}`}未穿戴 / 无格子
+        </div>
+      )}
     </div>
   );
 }

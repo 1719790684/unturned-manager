@@ -188,8 +188,10 @@ export function buildContainer(db: Database.Database): AppContainer {
   const authService = new AuthService(db);
 
   // 物品清单服务——内置种子幂等播种（INSERT OR IGNORE，启动时执行一次）
-  const itemService = new ItemService(db);
+  // 再扫描服务端插件导出的 catalog.json 补齐完整图鉴（手机端图鉴靠它拿到全量）
+  const itemService = new ItemService(db, config.installDir);
   itemService.seedBuiltinItems();
+  itemService.seedPluginCatalog();
 
   // 系统指标采集器——Dashboard 资源图支撑；
   // systeminformation 路线（D2 选项 B）——多实例共装下不分 ServerID

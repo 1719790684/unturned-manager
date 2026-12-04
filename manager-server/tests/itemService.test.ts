@@ -1,4 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import fs from "fs";
+import os from "os";
+import path from "path";
 import Database from "better-sqlite3";
 import { ItemService } from "../src/modules/items/ItemService.js";
 import { AppError } from "../src/utils/AppError.js";
@@ -187,4 +190,36 @@ describe("ItemService — 物品清单 CRUD", () => {
       });
     });
   });
+
+  describe("seedPluginCatalog — 插件完整图鉴补齐", () => {
+    it("从实例 catalog.json 补齐物品，不覆盖已有内置中文名", () => {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "itemcat-"));
+      const dataDir = path.join(tmp, "Servers", "S1", "Rocket", "PluginData");
+      fs.mkdirSync(dataDir, { recursive: true });
+      fs.writeFileSync(path.join(dataDir, "catalog.json"), JSON.stringify({
+        items: [
+          { id: 100, name: "EnglishNameA" },  // 已存在内置 → 不覆盖
+          { id: 200, name: "EnglishNameB" },  // 新增
+          { id: 201, name: "EnglishNameC" },
+        ],
+      }));
+      const svc = new ItemService(db, tmp);
+      svc.seedBuiltinItems();
+      const added = svc.seedPluginCatalog();
+      expect(added).toBe(2);
+      expect(svc.listItems().find((r) => r.id === 100)).toMatchObject({
+        name: "测试内置A", label: "内置甲", source: "builtin",
+      });
+      expect(svc.listItems().find((r) => r.id === 200)).toMatchObject({
+        name: "EnglishNameB", source: "builtin",
+      });
+      fs.rmSync(tmp, { recursive: true, force: true });
+    });
+
+    it("无 installDir 或损坏文件时安全返回 0", () => {
+      expect(new ItemService(db).seedPluginCatalog()).toBe(0);
+      expect(new ItemService(db, "/不存在的路径").seedPluginCatalog()).toBe(0);
+    });
+  });
+
 });

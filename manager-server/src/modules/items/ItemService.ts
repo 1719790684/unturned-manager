@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import type Database from "better-sqlite3";
 import type {
   IItemService,
@@ -34,7 +36,10 @@ function isUniqueConstraintError(err: unknown): boolean {
  * 设计来源：docs/architecture/loadout-item-editor-design.md §4.4。
  */
 export class ItemService implements IItemService {
-  constructor(private db: Database.Database) {}
+  constructor(
+    private db: Database.Database,
+    private installDir?: string,
+  ) {}
 
   listItems(): ItemRecord[] {
     const rows = this.db
@@ -132,6 +137,49 @@ export class ItemService implements IItemService {
         sync.run(item.name, item.label ?? null, item.id);
       }
     })();
+  }
+
+  /**
+   * 从服务端插件导出的 catalog.json 补齐完整图鉴。
+   * 内置种子只有 374 项（常用物资），插件导出 1937 项真实物品——
+   * 手机端图鉴靠这里拿到全量。已存在的行（含中文 label）不覆盖。
+   */
+  seedPluginCatalog(): number {
+    if (!this.installDir) return 0;
+    let added = 0;
+    try {
+      const serversDir = path.join(this.installDir, "Servers");
+      if (!fs.existsSync(serversDir)) return 0;
+      const instances = fs.readdirSync(serversDir, { withFileTypes: true })
+        .filter((e) => e.isDirectory());
+      const insert = this.db.prepare(
+        "INSERT OR IGNORE INTO item_list (id, name, label, source) VALUES (?, ?, NULL, 'builtin')",
+      );
+      for (const instance of instances) {
+        const catalogPath = path.join(
+          serversDir, instance.name, "Rocket", "PluginData", "catalog.json",
+        );
+        if (!fs.existsSync(catalogPath)) continue;
+        try {
+          const parsed = JSON.parse(fs.readFileSync(catalogPath, "utf-8")) as {
+            items?: Array<{ id?: number; name?: string }>;
+          };
+          if (!Array.isArray(parsed.items)) continue;
+          this.db.transaction(() => {
+            for (const item of parsed.items!) {
+              if (!item || typeof item.id !== "number" || !item.name) continue;
+              if (item.id < 0 || item.id > 65535 || item.name.length > 64) continue;
+              added += insert.run(item.id, item.name).changes;
+            }
+          })();
+        } catch {
+          // 单个实例图鉴损坏不影响其它实例
+        }
+      }
+    } catch {
+      // 扫描失败时保留内置图鉴
+    }
+    return added;
   }
 
   /** 按 ID 查单条——内部复用 */
