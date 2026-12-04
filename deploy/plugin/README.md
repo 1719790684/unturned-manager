@@ -1,4 +1,19 @@
-# 玩家数据桥接插件（已部署）
+# 玩家数据桥接插件
+
+## 快照字段
+
+`players.json` 顶层包含：
+- `mapInfo`：地图名、尺寸（`Level.size`）、边界——前端据此把玩家坐标归一化到地图示意图
+- `players[]`：每个玩家含 `position`、`vitals`、`inventory`、`territory`、`heldItem`（当前手持）
+
+枪械详情（`heldItem.gun` 或 `inventory[].gun`）包含：
+- `firemode`：SAFETY / SEMI / AUTO / BURST
+- `ammoMagazine` / `ammoTotal`：当前弹匣与全部弹药数
+- `ammoMin` / `ammoMax` / `firerate`：枪械资产属性
+- `attachments`：瞄具/战术/握把/枪管/弹匣的 ID 与服务端真实名称（从 `state` 字节解析）
+
+> 配件解析依赖 Unturned 枪械 state 字节序；手持枪械的弹药/开火模式通过反射读取 internal 字段，读取失败时降级为 -1 / unknown，不影响其它数据。
+（已部署）
 
 把玩家游戏内状态写入快照文件，供 Web 面板的玩家详情页读取。**不监听端口、不执行外部命令**，所有游戏对象访问都在 Unity 主线程。
 

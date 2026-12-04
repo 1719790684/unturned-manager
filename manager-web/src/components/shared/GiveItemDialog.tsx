@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Boxes, Search } from 'lucide-react';
+import { Boxes, Search, LayoutGrid, List } from 'lucide-react';
 import { DialogShell } from './DialogShell.js';
 import { Button } from '../ui/button.js';
 import { ITEM_CATEGORIES, ITEM_CATALOG, type ItemCategory } from '../../catalog/itemCatalog.js';
+import { translateItemName, matchesItem } from '../../catalog/itemNameI18n.js';
 
 interface GiveItemDialogProps {
   open: boolean;
@@ -25,6 +26,8 @@ export function GiveItemDialog({
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [customId, setCustomId] = useState('');
   const [amount, setAmount] = useState(1);
+  /** 视图模式：图标网格 / 紧凑列表 */
+  const [view, setView] = useState<'grid' | 'list'>('grid');
 
   useEffect(() => {
     if (open) {
@@ -37,18 +40,17 @@ export function GiveItemDialog({
   }, [open]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return ITEM_CATALOG.filter((item) => {
       if (category !== 'all' && item.category !== category) return false;
-      if (!q) return true;
-      return item.name.toLowerCase().includes(q) || String(item.id).includes(q);
+      return matchesItem(query, item.id, item.name);
     });
   }, [category, query]);
 
   const effectiveId = selectedId ?? (customId ? Number(customId) : null);
-  const selectedName =
-    ITEM_CATALOG.find((i) => i.id === effectiveId)?.name ??
-    (customId ? '自定义物资' : '未选择');
+  const selectedRaw = ITEM_CATALOG.find((i) => i.id === effectiveId)?.name;
+  const selectedName = selectedRaw
+    ? translateItemName(selectedRaw).zh
+    : (customId ? '自定义物资' : '未选择');
 
   return (
     <DialogShell open={open} onClose={onCancel} animation="fade-scale">
@@ -95,43 +97,97 @@ export function GiveItemDialog({
           ))}
         </div>
 
-        {/* 搜索 */}
-        <div className="mb-2 flex items-center gap-2 rounded border border-slate-700 bg-slate-900 px-2">
-          <Search size={13} className="text-slate-500" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索物资名称或编号"
-            className="h-8 flex-1 bg-transparent text-sm text-slate-100 outline-none"
-          />
+        {/* 搜索 + 视图切换 */}
+        <div className="mb-2 flex items-center gap-2">
+          <div className="flex flex-1 items-center gap-2 rounded border border-slate-700 bg-slate-900 px-2">
+            <Search size={13} className="text-slate-500" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="搜索中文名 / 英文名 / 编号"
+              className="h-8 flex-1 bg-transparent text-sm text-slate-100 outline-none"
+            />
+          </div>
+          <div className="flex overflow-hidden rounded border border-slate-700">
+            <button
+              type="button"
+              onClick={() => setView('grid')}
+              title="图标模式"
+              aria-label="图标模式"
+              className="flex h-8 w-8 items-center justify-center"
+              style={{ backgroundColor: view === 'grid' ? 'rgba(34,197,94,0.16)' : 'transparent', color: view === 'grid' ? '#4ADE80' : '#94A3B8' }}
+            >
+              <LayoutGrid size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('list')}
+              title="列表模式"
+              aria-label="列表模式"
+              className="flex h-8 w-8 items-center justify-center border-l border-slate-700"
+              style={{ backgroundColor: view === 'list' ? 'rgba(34,197,94,0.16)' : 'transparent', color: view === 'list' ? '#4ADE80' : '#94A3B8' }}
+            >
+              <List size={15} />
+            </button>
+          </div>
         </div>
 
-        {/* 物资网格 */}
+        {/* 物资列表：图标网格 / 紧凑列表 */}
         <div className="min-h-[140px] flex-1 overflow-auto rounded border border-slate-700 bg-slate-900/50 p-2">
-          <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
-            {filtered.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setSelectedId(item.id);
-                  setCustomId('');
-                }}
-                title={`${item.name}（编号 ${item.id}）`}
-                className="flex flex-col items-center gap-0.5 rounded p-1.5 text-center transition-colors"
-                style={{
-                  backgroundColor: effectiveId === item.id ? 'rgba(34,197,94,0.16)' : 'transparent',
-                  border: `1px solid ${effectiveId === item.id ? '#22C55E' : '#334059'}`,
-                }}
-              >
-                <span className="text-lg leading-none">{item.icon}</span>
-                <span className="w-full truncate text-[11px] text-slate-300">{item.name}</span>
-                <span className="font-mono text-[10px] text-slate-500">{item.id}</span>
-              </button>
-            ))}
-          </div>
-          {filtered.length === 0 && (
+          {filtered.length === 0 ? (
             <div className="py-8 text-center text-xs text-slate-500">没有匹配的物资</div>
+          ) : view === 'grid' ? (
+            <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
+              {filtered.map((item) => {
+                const names = translateItemName(item.name);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => { setSelectedId(item.id); setCustomId(''); }}
+                    title={`${names.zh}${names.en ? ` · ${names.en}` : ''}（编号 ${item.id}）`}
+                    className="flex flex-col items-center gap-0.5 rounded p-1.5 text-center transition-colors"
+                    style={{
+                      backgroundColor: effectiveId === item.id ? 'rgba(34,197,94,0.16)' : 'transparent',
+                      border: `1px solid ${effectiveId === item.id ? '#22C55E' : '#334059'}`,
+                    }}
+                  >
+                    <span className="text-lg leading-none">{item.icon}</span>
+                    <span className="w-full truncate text-[11px] text-slate-300">{names.zh}</span>
+                    <span className="font-mono text-[10px] text-slate-500">{item.id}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="space-y-0.5">
+              {filtered.map((item) => {
+                const names = translateItemName(item.name);
+                const cat = ITEM_CATEGORIES.find((c) => c.id === item.category);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => { setSelectedId(item.id); setCustomId(''); }}
+                    className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left transition-colors"
+                    style={{
+                      backgroundColor: effectiveId === item.id ? 'rgba(34,197,94,0.16)' : 'transparent',
+                      border: `1px solid ${effectiveId === item.id ? '#22C55E' : 'transparent'}`,
+                    }}
+                  >
+                    <span className="w-6 shrink-0 text-center text-base">{item.icon}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs text-slate-200">{names.zh}</span>
+                      {names.en && names.en !== names.zh && (
+                        <span className="block truncate text-[10px] text-slate-500">{names.en}</span>
+                      )}
+                    </span>
+                    <span className="shrink-0 text-[10px] text-slate-500">{cat?.label ?? ''}</span>
+                    <span className="w-10 shrink-0 text-right font-mono text-[10px] text-slate-500">{item.id}</span>
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
 
